@@ -139,7 +139,13 @@ test("tells the model to discover skills through list_skills", () => {
 
 test("shipped skills parse and fit in one prompt", () => {
   const root = path.join(process.cwd(), "skills");
-  for (const id of ["write-lean", "review-change", "architecture-review", "html-report"]) {
+  for (const id of [
+    "write-lean",
+    "review-change",
+    "architecture-review",
+    "html-report",
+    "perf-harness-java",
+  ]) {
     const parsed = parseSkillMarkdown(fs.readFileSync(path.join(root, id, "SKILL.md"), "utf8"));
     assert.ok(parsed, id);
     const prompt = skillTurnPrompt(parsed);

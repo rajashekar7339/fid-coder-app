@@ -14,6 +14,7 @@ import { reviewCodeTool } from "./review/review";
 import { routineTools } from "./routines/routines";
 import { saveSkillTool } from "./skills/save";
 import { shellTools } from "./shell/shell";
+import { systemTools } from "./system/system";
 import { tableTools } from "./table/table";
 import type { AppTool } from "./types";
 
@@ -61,7 +62,8 @@ export function reviewTools(): AppTool[] {
 
 /** Ask mode: every read-only tool, regardless of the Agent-mode profile. */
 export function askTools(): AppTool[] {
-  return toolsForAgent("all").filter((tool) => askReadNames.has(tool.name));
+  const ask = toolsForAgent("all").filter((tool) => askReadNames.has(tool.name));
+  return [...ask, ...systemTools];
 }
 
 /** A report-only routine: Ask tools, without questions, browser handoff, or saving a skill. */
@@ -91,6 +93,7 @@ export function allTools(): AppTool[] {
     ...routineManagementTools,
     exploreCodeTool,
     reviewCodeTool,
+    ...systemTools,
   ];
 }
 
@@ -122,12 +125,13 @@ export function toolsForAgent(profile: AgentToolProfile): AppTool[] {
       ...routineManagementTools,
       exploreCodeTool,
       reviewCodeTool,
+      ...systemTools,
     ];
   }
   if (profile === "datadog") {
-    // Read-only analysis with routine management; spreadsheets are out of scope.
+    // Read-only analysis with routine management; spreadsheets and the system map are out of scope.
     return [
-      ...askTools().filter((tool) => tool.name !== "table_read"),
+      ...askTools().filter((tool) => tool.name !== "table_read" && !tool.name.startsWith("system_")),
       ...routineManagementTools,
     ];
   }

@@ -26,7 +26,8 @@ type ToolGroupKind =
   | "pull-requests"
   | "jira"
   | "confluence-pages"
-  | "datadog";
+  | "datadog"
+  | "system";
 
 const GROUP_ORDER: ToolGroupKind[] = [
   "files-read",
@@ -43,6 +44,7 @@ const GROUP_ORDER: ToolGroupKind[] = [
   "jira",
   "confluence-pages",
   "datadog",
+  "system",
 ];
 
 function toolGroupKind(name: string): ToolGroupKind | null {
@@ -60,6 +62,7 @@ function toolGroupKind(name: string): ToolGroupKind | null {
   if (name.startsWith("gh_pr_")) return "pull-requests";
   if (name.startsWith("jira_")) return "jira";
   if (name.startsWith("datadog_")) return "datadog";
+  if (name.startsWith("system_")) return "system";
   if (name.startsWith("browser_") && name !== "browser_needs_you") return "browser";
   return null;
 }
@@ -98,6 +101,8 @@ function groupPhrase(kind: ToolGroupKind, count: number): string {
       return count === 1 ? "Checked Jira" : `Checked Jira ${count} times`;
     case "datadog":
       return count === 1 ? "Checked Datadog" : `Checked Datadog ${count} times`;
+    case "system":
+      return count === 1 ? "Checked the system map" : `Checked the system map ${count} times`;
   }
 }
 

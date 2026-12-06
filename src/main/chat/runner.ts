@@ -85,6 +85,7 @@ import { queueProblem } from "../../shared/message-queue";
 import { jiraToolsReady } from "../../tools/jira/jira-format";
 import { askTools, reportOnlyTools, routineCreateTools, toolsForAgent } from "../../tools/registry";
 import { listSkillsTool, skillFileTool, useSkillTool } from "../../tools/skills/skills";
+import { GRAPH_BUDGET, SYSTEM_HINT, nextGraphCall } from "../../shared/system-graph";
 import { summarizeTool } from "../../shared/summary";
 import type {
   AppTool,
@@ -96,6 +97,7 @@ import type {
 import { gateBrowser } from "../browser/gate";
 import type { BrowserManager } from "../browser/browser-manager";
 import { createHistoryPort } from "../history/history";
+import type { SystemService } from "../system/service";
 import type { CheckpointStore } from "../workspace/checkpoints";
 import { completeOnce, detach, getCopilotStatus, listCopilotModels, openSession, readAssistantText, type LiveSession } from "../copilot";
 import { selectEnhanceModel } from "./enhance";
@@ -259,7 +261,9 @@ export class Runner {
     { dir?: string; skills?: SkillActivation[] }
   >();
   private readonly mapping = new Map<string, Promise<WorkspaceMapView>>();
+  private readonly graphCalls = new Map<string, number>();
   private routinePort: RoutinePort | null = null;
+  private systemService: SystemService | null = null;
 
   constructor(
     private readonly db: AppDatabase,
@@ -273,6 +277,10 @@ export class Runner {
 
   setRoutinePort(port: RoutinePort): void {
     this.routinePort = port;
+  }
+
+  setSystem(service: SystemService): void {
+    this.systemService = service;
   }
 
   setInboxHook(hook: () => void): void {
@@ -913,6 +921,7 @@ export class Runner {
       const turnId = this.db.createTurn(agent.id, input.source);
       errorTurnId = turnId;
       this.activeTurns.set(agent.id, turnId);
+      this.graphCalls.set(agent.id, 0);
       deltaHolders.set(agent.id, (delta) => {
         streamed += delta;
       });
@@ -1070,6 +1079,7 @@ export class Runner {
       this.dismissPendingHandoffs(agent.id);
       this.dismissPendingSkillSaves(agent.id);
       this.activeTurns.delete(agent.id);
+      this.graphCalls.delete(agent.id);
       deltaHolders.delete(agent.id);
       turnUsage.delete(agent.id);
       this.running.delete(agent.id);
@@ -1313,6 +1323,7 @@ export class Runner {
       saveSkill: (draft) => this.saveSkill(agentId, draft),
       history: createHistoryPort(this.db, agentId),
       routines: this.routinePort ?? undefined,
+      system: workspaceDir && this.systemService ? this.systemService.portFor(workspaceDir) : undefined,
       log: (message) => logWarn(message),
     };
   }
@@ -1749,6 +1760,12 @@ export class Runner {
     if (!routineRun && !routineCreate) lines.push(SKILL_SAVE_HINT);
     if (!routineCreate && !this.turnReportOnly.get(agent.id)) lines.push(QUESTION_HINT);
     if (this.turnReportOnly.get(agent.id)) lines.push(REPORT_ONLY_HINT);
+    const systemToolsOn =
+      !routineCreate &&
+      (readOnly || agent.toolProfile === "developer" || agent.toolProfile === "all" || this.turnReportOnly.get(agent.id) === true);
+    if (systemToolsOn && agent.workspaceDir && this.systemService?.contains(agent.workspaceDir)) {
+      lines.push(SYSTEM_HINT);
+    }
     return { text: lines.join("\n\n"), brief, rules };
   }
 
@@ -1800,7 +1817,20 @@ export class Runner {
           tool.name !== "confluence_update_page",
       );
     }
-    return tools;
+    return tools.map((tool) => this.limitGraph(agent.id, tool));
+  }
+
+  private limitGraph(agentId: string, tool: AppTool): AppTool {
+    if (!tool.name.startsWith("system_")) return tool;
+    return {
+      ...tool,
+      handler: (args, ctx) => {
+        const gate = nextGraphCall(this.graphCalls.get(agentId) ?? 0);
+        if (!gate.allow) return Promise.resolve(GRAPH_BUDGET);
+        this.graphCalls.set(agentId, gate.next);
+        return tool.handler(args, ctx);
+      },
+    };
   }
 
   private finalizeCheckpoints(agentId: string, turnId: string): void {

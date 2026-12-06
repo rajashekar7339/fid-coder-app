@@ -8,7 +8,7 @@ The user guide (`docs/guide/`), `docs/memory.md`, `docs/build-exe.md`, `docs/wor
 
 ## Product constraints
 
-- GitHub Copilot is the only model backend.
+- GitHub Copilot is the default model backend. DeepSeek is an optional BYOK provider chosen per agent; the key stays in the main process.
 - No Docker and no remote browser.
 - Tools stay rooted in the agent workspace.
 - The browser is local and headed, with one profile per agent.
@@ -22,6 +22,7 @@ The user guide (`docs/guide/`), `docs/memory.md`, `docs/build-exe.md`, `docs/wor
 
 - The cockpit: sidebar, conversation, and Agent Desk.
 - Agent CRUD with model, tool profile, workspace, instructions, and long-term memory.
+- Per-agent model provider: Copilot (default) or DeepSeek. DeepSeek uses an encrypted API key or a test environment key, supports tools, and reports tokens without Copilot credits. DeepSeek Flash accepts images; V4 Pro does not.
 - Ask mode and Agent mode. Ask mode uses the read-only tool set. Agent mode uses the selected tool profile.
 - Per-agent headed browser and Jira tools.
 - GitHub pull request tools and the GitHub token.
@@ -1182,6 +1183,69 @@ The changes panel accepts or reverts a whole file.
 - **Risk:** a stale hunk applies to the wrong lines. Re-read the file and refuse on a mismatch.
 - **Smallest slice:** Accept and Reject on one hunk in `DiffView`, applied through the existing checkpoint, with a whole-file fallback.
 
+### 36. Richer message markdown
+
+Agents often emit task lists, strikethrough, and horizontal rules that render as literal text today. `inline-markdown.tsx` handles only `` `code` ``, **bold**, links, and *italic*; `message-markdown.ts` has no `- [ ]` or `---`.
+
+- **Advantage:** the highest visible payoff per line of code. Pure `src/shared`/`src/renderer` change, unit-testable, no model call, no new dependency.
+- **Drawback:** read-only checkboxes only. Clickable ones would make the stored message mutable.
+- **Risk:** do not make the checkboxes interactive, or a rendered message needs an Undo story.
+- **Smallest slice:** add `~~text~~` to the inline pattern; add a `task` list block and a horizontal-rule block to the parser. One CSS rule each. Skip nested lists.
+
+### 37. Highlight and cap tool output
+
+Tool step bodies are raw `<pre>` text in `ToolGroup`, so a `git_diff`, `apply_patch`, or JSON result reads as one flat block. `highlightCode`, `languageForPath`, and `highlightLines` already exist for the workspace panel.
+
+- **Advantage:** colored diffs and a length cap are a large perceived-quality gain and reuse existing code.
+- **Drawback:** the stored body is summarized text, so diff detection is heuristic.
+- **Risk:** mis-detecting arbitrary text as a diff.
+- **Smallest slice:** cap the body and add a **Show more** expand first; then a small `+`/`-`/`@` line classifier for diffs. No new dependency.
+
+### 38. Render user messages as markdown
+
+The user bubble shows `message.content` as plain text with no line breaks or inline markdown.
+
+- **Advantage:** pasted code and links are readable and symmetric with the assistant's rendering.
+- **Risk:** none real; keep `path:line` citation linking off the user's own text.
+- **Smallest slice:** reuse `renderInline` in the user bubble; do not parse blocks.
+
+### 39. Find in the conversation
+
+`Ctrl+F` searches the current thread and jumps between matches with a count. This is per-thread find, not the deferred global full-text search (O14).
+
+- **Advantage:** long threads are the main pain point.
+- **Risk:** a match inside a collapsed tool step needs the `<details>` auto-opened or it is invisible.
+- **Smallest slice:** search rendered message text first; add tool bodies later.
+
+### 40. Copy as Markdown and an optional Regenerate
+
+Assistant messages expose only **Copy**. **Copy as Markdown** copies the raw source for pasting into docs and PRs. **Regenerate** is a new model call and overlaps the Edit/rerun semantics.
+
+- **Smallest slice:** ship **Copy as Markdown** only. Defer **Regenerate**; if it is built, it needs an explicit trigger, a timeout, and a documented cost.
+
+### 41. Group a turn and let it collapse
+
+Group each *user prompt → tool steps → assistant reply* into one visual turn card with a collapse chevron.
+
+- **Advantage:** structure for long transcripts; today only day separators and the edited-files card hint at a turn.
+- **Drawback:** touches the day separator, edit/delete, change card, and live projection at once.
+- **Risk:** the highest regression risk of this set, especially streaming a live turn inside a collapsed group.
+- **Smallest slice:** reuse `groupToolCalls` boundaries; do this last, after 36–39 land.
+
+### 42. Dedicated routines manager
+
+The **All routines** view (O6, DONE) is a tab inside the needs-you/inbox modal. It lists every agent's routines but cannot create or delete, and it is reachable only through the bell. A first-class **Routines** button — in the sidebar footer or the chat header — should open a full manager, shaped like an automation-task page: status tabs, a search box, and one primary **New** action.
+
+- **What it shows:** one row per routine with name, agent, schedule, next run, and last status. Tabs filter by **Enabled**, **Paused**, **Ended**, and **All**. Search filters by routine name and agent name.
+- **Row actions:** pause/resume (the existing `enabled` flag), **Run now**, **Edit** (opens that agent's Routines dialog), **Open** the agent, and **Delete** with a confirmation. A running routine stops before delete.
+- **New:** a split **New** button. **Create in a session** fills the composer with `/routine `. **Create manually** opens the existing routine editor form.
+- **Status mapping:** Enabled = `enabled`; Paused = disabled and not a finished one-time; Ended = a one-time routine that already ran or was missed; All = every routine.
+- **Advantage:** one obvious place for scheduled work that does not require the bell; creation and deletion no longer require opening each agent.
+- **Drawback:** another full screen and a second listing of routines beside the per-agent dialog.
+- **Risk:** delete or pause on the wrong agent's routine. Show the agent name on every row and confirm delete. Do not run a routine while its agent is working. Routines still run only while Fid Coder is open, and the 20-per-agent cap still applies.
+- **Smallest slice:** a **Routines** button that opens a modal or screen (reuse `routines:list-all`) with the four tabs, search, pause/resume, Run now, Open, and Delete. Manual create reuses the existing editor. Session create can be a later step.
+- **Tests:** unit for tab and search filtering; integration for `routines:list-all` with status; `npm run test:routines` for the tabs, search, pause, run, and delete. No live Copilot turn.
+
 ## Deferred
 
 - **Global full-text search.** After chats exist, the conversations table makes SQLite FTS cheap. Agent-name **Ctrl+K** is already DONE.
@@ -1241,6 +1305,10 @@ They fight the Copilot-only, no-Docker, local-browser rules, or they are larger 
 ## Suggested order
 
 Quiet interface work still open: composer recall, instruction restore, the finish toast, reject-with-note, the context hint, and Show in folder. Queue-while-running is done. Next are workspace commands. Change-watch routines remain open. Read-only helpers can follow.
+
+The rich-chat polish (ideas 36–41) — the markdown surface, tool-output highlighting, user-message rendering, find-in-conversation, Copy as Markdown, and turn grouping — is quiet renderer work. Do 36–39 first; turn grouping (41) comes last.
+
+A dedicated routines manager (idea 42) grows out of the DONE all-routines view and can follow the workspace commands.
 
 Stop repair, compaction-by-window, and tool-output spill can sit with that quiet work. Fetched-text taint and the paused-approval resume belong with the approval center, before Agent mode widens further. Browser scroll and key press come before element refs. MCP, report templates, and command secrets come later. The Datadog analyst is DONE. Chats unblock a routine's own thread and forked chats. The inbox already opens the agent.
 

@@ -36,6 +36,21 @@ The map is cached for the workspace and marked **Up to date** or **The repositor
 
 ![The project map with a component diagram and a cached timestamp.](images/project-map.png)
 
+## System map
+
+The system map is a local, read-only graph across the Java repositories that call each other. Open it with the network button in the chat header, type `/system`, or choose **System map** on the Agent Desk. On first use, create a system and add the repository folders. Indexing reads manifests and Java source on this PC; it never runs Maven or Gradle and never calls a model.
+
+![The System map dialog with two repositories, health chips, and a symbol search.](images/system-map.png)
+
+The dialog has four views:
+
+- **Repositories** — build, HEAD, last index, symbol and edge counts, and a stale, indexing, or error chip for each repository. **Index all** refreshes the graph; **Impact** opens the current diff for that repository.
+- **Search** — type any part of a class, method, FQCN, or file path. Matching is partial, so `order`, `find`, or `OrderService.cre` all work. Select a result to see its callers (inbound) and calls (outbound). Provenance appears only when it is `name`, `inferred`, or `external`; `resolved` is the quiet default.
+- **Path** — search a source by partial name. Add a target for one shortest path across repositories, up to eight hops. Leave **To** empty and choose **Trace flow** to list the source's calls; click a call to continue from it. An inferred Feign mapping offers **Confirm**; after confirmation the edge becomes resolved.
+- **Impact** — the changed symbols in a repository's uncommitted diff and their inbound callers across the system.
+
+A system is separate from the agent workspace: the agent still has one folder. **Open file** works when the hit is inside that folder; a hit in another repository stays a path. Ask mode can query the same graph with `system_locate`, `system_related`, `system_path`, and `system_impact`. Indexing spends no tokens; an answer spends only the rows the agent reads.
+
 ## Architecture review and flows
 
 `Review architecture` invokes the built-in skill. It returns a structured review: components, flows, boundaries, coupling, a risk table with evidence, test and observability gaps, and an explicit confidence and unknowns section. It is not a diff review; use `/review` for a change.

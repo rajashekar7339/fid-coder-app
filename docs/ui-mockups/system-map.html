@@ -1,0 +1,1280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src 'self'">
+<title>Fid Coder — System map mock</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --canvas: #1e1f22;
+    --sidebar: #2b2d30;
+    --panel: #2b2d30;
+    --raised: #313338;
+    --strong: #393b40;
+    --soft: #26282c;
+    --code: #1c1d21;
+    --ink: #e3e5e8;
+    --text: #c8cbd1;
+    --muted: #a0a4ac;
+    --faint: #92959e;
+    --faint-2: #858992;
+    --line: rgba(223, 225, 229, 0.09);
+    --line-strong: rgba(223, 225, 229, 0.16);
+    --lime: #d8f878;
+    --success: #9bd885;
+    --warning: #eab867;
+    --danger: #f29286;
+    --blue: #8ec7f5;
+    --purple: #c7a6f0;
+    --font: "Geist Variable", "Geist", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+    --shadow: 0 30px 80px rgba(0, 0, 0, 0.45), 0 2px 14px rgba(0, 0, 0, 0.24);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: linear-gradient(180deg, #17181c 0, var(--canvas) 520px);
+    color: var(--ink);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  button, input { font: inherit; }
+  button { cursor: pointer; border: 0; margin: 0; padding: 0; background: transparent; color: inherit; }
+  button:disabled { cursor: not-allowed; opacity: 0.55; }
+  :focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+  ::selection { background: rgba(216, 248, 120, 0.24); }
+  * { scrollbar-width: thin; scrollbar-color: #4a4e56 transparent; }
+  ::-webkit-scrollbar { width: 9px; height: 9px; }
+  ::-webkit-scrollbar-thumb { background: #4a4e56; border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  svg { flex: none; }
+
+  .page { max-width: 1320px; margin: 0 auto; padding: 24px 28px 64px; }
+  .page-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    padding-bottom: 18px; border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .mark {
+    width: 28px; height: 28px; flex: none; display: grid; place-items: center;
+    border-radius: 8px; background: var(--lime); color: #11140c;
+    font-family: var(--mono); font-size: 13px; font-weight: 700;
+  }
+  .brand-text { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+  .brand-text strong { color: var(--ink); font-weight: 600; }
+  .brand-text .slash { color: var(--faint-2); }
+  .head-meta { display: flex; align-items: center; gap: 10px; flex: none; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px;
+    border: 1px solid var(--line-strong); border-radius: 99px;
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.04em; color: var(--muted);
+  }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
+  .date { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; color: var(--faint); text-transform: uppercase; }
+
+  .intro { padding: 38px 0 24px; max-width: 940px; }
+  .eyebrow {
+    margin: 0 0 12px; color: var(--lime); font-family: var(--mono);
+    font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
+  }
+  h1 { margin: 0 0 12px; font-size: 38px; line-height: 1.08; letter-spacing: -0.025em; font-weight: 620; }
+  .lede { margin: 0; color: var(--text); font-size: 15.5px; line-height: 1.6; max-width: 800px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
+
+  .tabs {
+    display: flex; flex-wrap: wrap; gap: 5px; width: fit-content;
+    margin: 24px 0 18px; padding: 5px;
+    background: var(--soft); border: 1px solid var(--line); border-radius: 12px;
+  }
+  .tab {
+    padding: 8px 12px; border-radius: 8px; color: var(--muted);
+    font-size: 12.5px; white-space: nowrap;
+  }
+  .tab:hover { background: var(--raised); color: var(--ink); }
+  .tab.is-active { background: var(--lime); color: #14170d; font-weight: 620; }
+
+  .screen-note {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+    margin: 0 0 14px;
+  }
+  .screen-note h2 { margin: 2px 0 0; font-size: 18px; letter-spacing: -0.01em; }
+  .screen-note p { margin: 0; max-width: 640px; color: var(--muted); font-size: 12.5px; }
+  .kicker { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--lime); }
+
+  .app-window {
+    background: var(--canvas); border: 1px solid var(--line-strong); border-radius: 14px;
+    box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; min-height: 680px;
+  }
+  .titlebar {
+    height: 42px; flex: none; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 14px; background: var(--sidebar); border-bottom: 1px solid var(--line);
+  }
+  .titlebar .left { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; }
+  .titlebar .left strong { color: var(--ink); font-weight: 560; }
+  .win-controls { display: flex; gap: 7px; }
+  .win-controls i { width: 10px; height: 10px; border-radius: 50%; background: var(--strong); display: block; }
+  .app-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 638px; }
+
+  .rail { background: var(--sidebar); border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 16px; }
+  .rail-label { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint-2); padding: 0 8px; }
+  .agent { display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 8px; color: var(--muted); font-size: 12.5px; }
+  .agent.is-active { background: var(--raised); color: var(--ink); }
+  .avatar { width: 24px; height: 24px; flex: none; border-radius: 7px; display: grid; place-items: center; background: var(--strong); font-family: var(--mono); font-size: 9.5px; color: var(--text); }
+  .agent.is-active .avatar { background: rgba(216, 248, 120, 0.16); color: var(--lime); }
+  .rail-foot { margin-top: auto; padding: 8px; border-top: 1px solid var(--line); color: var(--faint-2); font-size: 10.5px; }
+
+  .workspace { display: flex; flex-direction: column; min-width: 0; background: var(--canvas); }
+  .workspace-head { height: 52px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 18px; border-bottom: 1px solid var(--line); }
+  .breadcrumb { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 12.5px; }
+  .breadcrumb b { color: var(--ink); font-weight: 560; }
+  .head-actions { display: flex; align-items: center; gap: 8px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 7px; border: 1px solid transparent; font-size: 12px; white-space: nowrap; }
+  .btn-primary { background: var(--lime); color: #15180e; font-weight: 620; }
+  .btn-secondary { background: var(--raised); border-color: var(--line-strong); color: var(--text); }
+  .btn-ghost { color: var(--muted); }
+  .btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .icon-btn { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); }
+  .icon-btn:hover { background: var(--raised); color: var(--ink); }
+
+  .dialog-wrap { flex: 1; min-height: 0; padding: 18px; display: flex; }
+  .dialog {
+    flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: var(--shadow);
+  }
+  .dialog-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 16px; border-bottom: 1px solid var(--line); background: var(--raised); }
+  .dialog-kicker { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
+  .dialog-title { margin: 2px 0 0; font-size: 15px; font-weight: 580; letter-spacing: -0.01em; }
+  .dialog-sub { margin: 2px 0 0; color: var(--muted); font-size: 11.5px; }
+  .dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: 99px;
+    border: 1px solid var(--line-strong); color: var(--muted); font-family: var(--mono);
+    font-size: 9.5px; line-height: 1.3; white-space: nowrap;
+  }
+  .chip::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.9; }
+  .chip.resolved, .chip.ready { color: #b9e7a6; border-color: rgba(155, 216, 133, 0.35); background: rgba(155, 216, 133, 0.08); }
+  .chip.name { color: #b9dcf7; border-color: rgba(142, 199, 245, 0.35); background: rgba(142, 199, 245, 0.08); }
+  .chip.inferred, .chip.stale { color: #f0cf98; border-color: rgba(234, 184, 103, 0.35); background: rgba(234, 184, 103, 0.08); }
+  .chip.external { color: #c9cbd2; border-color: rgba(200, 203, 209, 0.25); background: rgba(200, 203, 209, 0.06); }
+  .chip.indexing { color: #b9dcf7; border-color: rgba(142, 199, 245, 0.35); background: rgba(142, 199, 245, 0.08); }
+  .chip.error { color: #f5b3aa; border-color: rgba(242, 146, 134, 0.35); background: rgba(242, 146, 134, 0.08); }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .stat { padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--soft); }
+  .stat b { display: block; font-size: 18px; line-height: 1.2; letter-spacing: -0.02em; }
+  .stat span { display: block; margin-top: 2px; color: var(--muted); font-size: 10.5px; }
+
+  .search {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    border: 1px solid var(--line-strong); border-radius: 8px; background: var(--code); color: var(--faint);
+  }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 12.5px; }
+  .search input::placeholder { color: var(--faint-2); }
+  .search kbd { font-family: var(--mono); font-size: 9px; color: var(--faint-2); border: 1px solid var(--line-strong); border-radius: 4px; padding: 1px 4px; }
+  .search-hint { margin: 6px 0 14px; color: var(--faint); font-size: 10.5px; }
+  .search-hint code { font-family: var(--mono); color: var(--text); }
+
+  .table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .table th { padding: 7px 9px; border-bottom: 1px solid var(--line); color: var(--faint); font-family: var(--mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; text-align: left; font-weight: 500; }
+  .table td { padding: 9px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .table tr:hover td { background: rgba(255, 255, 255, 0.018); }
+  .repo-name { display: flex; align-items: center; gap: 7px; color: var(--ink); font-weight: 560; }
+  .repo-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+  .repo-dot.stale { background: var(--warning); }
+  .mono { font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+  .num { font-family: var(--mono); font-size: 10.5px; color: var(--text); text-align: right; }
+
+  .note {
+    display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 9px 11px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--soft);
+    color: var(--muted); font-size: 11.5px;
+  }
+  .note b { color: var(--text); font-weight: 560; }
+  .note svg { margin-top: 1px; color: var(--faint); }
+
+  .locate { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 12px; }
+  .panel { min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); overflow: hidden; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-bottom: 1px solid var(--line); color: var(--faint); font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.07em; text-transform: uppercase; }
+  .panel-body { padding: 10px; }
+
+  .node-row {
+    display: block; width: 100%; text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--line);
+    cursor: pointer;
+  }
+  .node-row:last-child { border-bottom: 0; }
+  .node-row:hover { background: rgba(255, 255, 255, 0.025); }
+  .node-row.is-selected { background: rgba(216, 248, 120, 0.06); box-shadow: inset 2px 0 0 var(--lime); }
+  .node-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .node-name { font-family: var(--mono); font-size: 11px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .node-path { margin-top: 3px; font-family: var(--mono); font-size: 9.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .node-row .chip { flex: none; }
+
+  .detail { padding: 12px; }
+  .detail h3 { margin: 0 0 3px; font-size: 14px; letter-spacing: -0.01em; }
+  .detail-meta { color: var(--faint); font-family: var(--mono); font-size: 9.5px; }
+  .code {
+    margin: 9px 0 12px; padding: 8px 9px; border: 1px solid var(--line); border-radius: 7px;
+    background: var(--code); color: var(--text); font-family: var(--mono); font-size: 10.5px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .subhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 7px; color: var(--faint); font-family: var(--mono); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .edge-list { display: flex; flex-direction: column; gap: 6px; }
+  .edge { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--code); }
+  .edge-name { font-family: var(--mono); font-size: 10px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .edge-meta { margin-top: 2px; color: var(--faint); font-family: var(--mono); font-size: 8.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .detail-actions { display: flex; gap: 7px; margin-top: 12px; }
+  .token-note {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line);
+    color: var(--faint); font-family: var(--mono); font-size: 9px;
+  }
+  .token-note b { color: var(--text); font-weight: 500; }
+
+  .chat-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--canvas); }
+  .chat-scroll { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px 6px; }
+  .chat-column { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .msg-user { align-self: flex-end; max-width: 82%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px 12px 4px 12px; background: var(--raised); color: var(--text); font-size: 12.5px; }
+  .msg-user code, .msg-assistant code, .sources code { font-family: var(--mono); font-size: 10px; color: var(--ink); background: var(--code); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; }
+  .msg-assistant { color: var(--text); font-size: 12.5px; line-height: 1.6; }
+  .msg-assistant p { margin: 0 0 8px; }
+  .msg-assistant p:last-child { margin-bottom: 0; }
+  .msg-assistant b { color: var(--ink); font-weight: 560; }
+  .tool-stack { display: flex; flex-direction: column; gap: 6px; margin: 9px 0 10px; }
+  .tool-card { border: 1px solid var(--line); border-left: 2px solid var(--lime); border-radius: 7px; background: var(--soft); overflow: hidden; }
+  .tool-card.read { border-left-color: var(--blue); }
+  .tool-head { display: flex; align-items: center; gap: 7px; padding: 7px 9px 6px; }
+  .tool-head b { color: var(--ink); font-family: var(--mono); font-size: 10px; font-weight: 500; }
+  .tool-head .tool-meta { margin-left: auto; color: var(--faint); font-family: var(--mono); font-size: 8.5px; }
+  .tool-body { padding: 0 9px 7px; color: var(--muted); font-family: var(--mono); font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sources { color: var(--faint); font-family: var(--mono); font-size: 9px; }
+  .turn-cost { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--faint); font-family: var(--mono); font-size: 9px; }
+  .turn-cost b { color: var(--ink); font-weight: 500; }
+  .turn-cost .save { margin-left: auto; color: var(--success); }
+  .composer { flex: none; padding: 10px 20px 14px; border-top: 1px solid var(--line); background: var(--canvas); }
+  .composer-box { max-width: 820px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--code); color: var(--faint); font-size: 11.5px; }
+  .composer-box span { flex: 1; }
+  .chat-head-chips { display: flex; align-items: center; gap: 6px; }
+
+  .path-summary { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .path-wrap { overflow-x: auto; padding: 2px 2px 10px; }
+  .path-flow { display: flex; align-items: stretch; min-width: 998px; }
+  .path-card {
+    width: 166px; flex: none; text-align: left; padding: 10px; border: 1px solid var(--line-strong);
+    border-radius: 9px; background: var(--code); cursor: pointer;
+  }
+  .path-card:hover { border-color: var(--faint-2); }
+  .path-card.is-active { border-color: var(--lime); box-shadow: 0 0 0 2px rgba(216, 248, 120, 0.12); }
+  .path-card .repo { color: var(--faint); font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .path-card h4 { margin: 4px 0 2px; font-family: var(--mono); font-size: 10px; font-weight: 500; color: var(--ink); }
+  .path-card p { margin: 0; color: var(--faint); font-family: var(--mono); font-size: 8.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .path-card .chip { margin-top: 7px; }
+  .path-arrow { flex: 1; min-width: 42px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--faint); font-family: var(--mono); font-size: 8px; }
+  .path-arrow .line { width: 100%; height: 1px; background: var(--line-strong); position: relative; }
+  .path-arrow .line::after { content: ""; position: absolute; right: -1px; top: -3px; border-left: 5px solid var(--faint); border-top: 3px solid transparent; border-bottom: 3px solid transparent; }
+  .path-detail { margin-top: 10px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); }
+  .path-detail h4 { margin: 0 0 3px; font-size: 12px; }
+  .path-detail p { margin: 0; color: var(--muted); font-size: 11px; }
+
+  .needs-you {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    margin-top: 12px; padding: 10px 12px; border: 1px solid rgba(234, 184, 103, 0.32);
+    border-radius: 9px; background: rgba(234, 184, 103, 0.06);
+  }
+  .needs-you p { margin: 0; color: #e8c891; font-size: 11.5px; }
+  .needs-you p b { color: #f4ddb2; }
+
+  .impact-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .impact { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 12px; }
+  .diff { margin-top: 9px; padding: 8px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--code); font-family: var(--mono); font-size: 9.5px; line-height: 1.7; overflow: auto; }
+  .diff .del { color: #f5b3aa; }
+  .diff .add { color: #b9e7a6; }
+  .impact-group { margin-bottom: 10px; }
+  .impact-group:last-child { margin-bottom: 0; }
+  .impact-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; color: var(--faint); font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .impact-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .impact-row:last-child { border-bottom: 0; }
+  .impact-row .name { font-family: var(--mono); font-size: 9.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .impact-row .kind { margin-top: 1px; color: var(--faint); font-family: var(--mono); font-size: 8.5px; }
+
+  .repo-pick { display: flex; flex-direction: column; gap: 8px; }
+  .repo-pick-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--soft); }
+  .repo-pick-row .meta { margin-top: 3px; color: var(--faint); font-family: var(--mono); font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .setup-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 12px; }
+  .steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; }
+  .steps li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; color: var(--muted); font-size: 11px; }
+  .steps b { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--raised); color: var(--text); font-family: var(--mono); font-size: 9px; font-weight: 500; }
+  .steps strong { display: block; color: var(--text); font-weight: 560; font-size: 11.5px; }
+  .progress-wrap { margin-top: 10px; }
+  .progress { height: 6px; border-radius: 99px; background: var(--strong); overflow: hidden; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--lime); transition: width 0.25s ease; }
+  .setup-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+
+  .map-table td { vertical-align: middle; }
+  .status-cell { white-space: nowrap; }
+
+  .page-foot { margin-top: 26px; color: var(--faint); font-size: 11.5px; }
+  .page-foot code { font-family: var(--mono); font-size: 10.5px; color: var(--text); }
+
+  @media (max-width: 980px) {
+    .page { padding: 18px 16px 48px; }
+    h1 { font-size: 30px; }
+    .app-body { grid-template-columns: 1fr; }
+    .rail { display: none; }
+    .screen-note { flex-direction: column; align-items: flex-start; gap: 6px; }
+    .locate, .impact, .setup-grid { grid-template-columns: 1fr; }
+    .stat-grid, .impact-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dialog-wrap { padding: 10px; }
+    .app-window { min-height: 640px; }
+    .path-flow { min-width: 900px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <div class="brand">
+      <span class="mark">F</span>
+      <span class="brand-text"><strong>Fid Coder</strong><span class="slash">/</span>System map</span>
+    </div>
+    <div class="head-meta">
+      <span class="pill">Design mock</span>
+      <span class="date">05 Dec 2026</span>
+    </div>
+  </header>
+
+  <section class="intro">
+    <p class="eyebrow">Feature mock · Java-first multi-repo graph</p>
+    <h1>One map across five repos.</h1>
+    <p class="lede">
+      Fid Coder still gives each agent one workspace. The System map is a separate, read-only graph across the
+      repositories you add. It answers “who calls this” and “what breaks” without grep, and the agent reads only
+      the lines it needs.
+    </p>
+    <div class="legend" aria-label="Provenance legend">
+      <span class="chip resolved">resolved</span>
+      <span class="chip name">name</span>
+      <span class="chip inferred">inferred</span>
+      <span class="chip external">external</span>
+      <span class="chip stale">stale</span>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="Mock screens">
+    <button class="tab" id="tab-setup" role="tab" aria-selected="false" aria-controls="screen-setup" data-screen="setup">1 · Add repos</button>
+    <button class="tab is-active" id="tab-overview" role="tab" aria-selected="true" aria-controls="screen-overview" data-screen="overview">2 · Overview</button>
+    <button class="tab" id="tab-locate" role="tab" aria-selected="false" aria-controls="screen-locate" data-screen="locate">3 · Locate</button>
+    <button class="tab" id="tab-path" role="tab" aria-selected="false" aria-controls="screen-path" data-screen="path">4 · Path</button>
+    <button class="tab" id="tab-impact" role="tab" aria-selected="false" aria-controls="screen-impact" data-screen="impact">5 · Impact</button>
+    <button class="tab" id="tab-chat" role="tab" aria-selected="false" aria-controls="screen-chat" data-screen="chat">6 · In chat</button>
+    <button class="tab" id="tab-connections" role="tab" aria-selected="false" aria-controls="screen-connections" data-screen="connections">7 · Connections</button>
+  </nav>
+
+  <!-- Screen 1: setup -->
+  <section class="screen" id="screen-setup" role="tabpanel" aria-labelledby="tab-setup" hidden>
+    <div class="screen-note">
+      <div><span class="kicker">Screen 1</span><h2>Add the repositories</h2></div>
+      <p>First run. Pick the roots once. Fid Coder reads the manifests and Java files; it never runs Maven or Gradle.</p>
+    </div>
+    <div class="app-window">
+      <div class="titlebar">
+        <div class="left"><span class="mark" style="width:18px;height:18px;font-size:9px;border-radius:5px">F</span><strong>Fid Coder</strong><span>·</span><span>Developer</span></div>
+        <div class="win-controls" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+      <div class="app-body">
+        <aside class="rail">
+          <div>
+            <div class="rail-label">Agents</div>
+            <div class="agent is-active"><span class="avatar">DV</span>Developer</div>
+            <div class="agent"><span class="avatar">DD</span>Datadog Analyst</div>
+            <div class="agent"><span class="avatar">GP</span>GIT PR Review</div>
+            <div class="agent"><span class="avatar">JR</span>JIRA agent</div>
+          </div>
+          <div class="rail-foot">System map is read-only.<br>File tools stay in one workspace.</div>
+        </aside>
+        <div class="workspace">
+          <div class="workspace-head">
+            <div class="breadcrumb"><b>Developer</b><span>/</span><span>System map</span></div>
+            <div class="head-actions">
+              <button class="btn btn-secondary" type="button">Project map</button>
+              <button class="btn btn-primary" type="button">System map</button>
+            </div>
+          </div>
+          <div class="dialog-wrap">
+            <div class="dialog">
+              <div class="dialog-head">
+                <div>
+                  <div class="dialog-kicker">System map</div>
+                  <h2 class="dialog-title">Add repositories</h2>
+                  <p class="dialog-sub">5 of 5 selected · nothing indexed yet</p>
+                </div>
+                <button class="icon-btn" type="button" aria-label="Close">✕</button>
+              </div>
+              <div class="dialog-body">
+                <div class="setup-grid">
+                  <div>
+                    <div class="repo-pick">
+                      <div class="repo-pick-row">
+                        <div>
+                          <div class="repo-name"><span class="repo-dot"></span>orders-api</div>
+                          <div class="meta">D:\work\orders-api · Maven · com.acme:orders-api</div>
+                        </div>
+                        <span class="chip ready">Detected</span>
+                      </div>
+                      <div class="repo-pick-row">
+                        <div>
+                          <div class="repo-name"><span class="repo-dot"></span>payments-api</div>
+                          <div class="meta">D:\work\payments-api · Gradle · com.acme:payments-api</div>
+                        </div>
+                        <span class="chip ready">Detected</span>
+                      </div>
+                      <div class="repo-pick-row">
+                        <div>
+                          <div class="repo-name"><span class="repo-dot"></span>inventory-api</div>
+                          <div class="meta">D:\work\inventory-api · Maven · com.acme:inventory-api</div>
+                        </div>
+                        <span class="chip ready">Detected</span>
+                      </div>
+                      <div class="repo-pick-row">
+                        <div>
+                          <div class="repo-name"><span class="repo-dot"></span>notifications-api</div>
+                          <div class="meta">D:\work\notifications-api · Maven · com.acme:notifications-api</div>
+                        </div>
+                        <span class="chip ready">Detected</span>
+                      </div>
+                      <div class="repo-pick-row">
+                        <div>
+                          <div class="repo-name"><span class="repo-dot"></span>shared-lib</div>
+                          <div class="meta">D:\work\shared-lib · Maven · com.acme:shared-lib</div>
+                        </div>
+                        <span class="chip ready">Detected</span>
+                      </div>
+                    </div>
+                    <button class="btn btn-ghost" type="button" style="margin-top:8px">＋ Add another repository</button>
+                    <div class="progress-wrap" id="index-progress-wrap" hidden>
+                      <div class="progress" aria-hidden="true"><i id="index-progress"></i></div>
+                    </div>
+                    <div class="setup-actions">
+                      <button class="btn btn-primary" type="button" id="index-btn">Index 5 repositories</button>
+                      <span class="mono">No model calls · runs locally</span>
+                    </div>
+                  </div>
+                  <div class="panel">
+                    <div class="panel-head">What happens when you index</div>
+                    <div class="panel-body">
+                      <ol class="steps">
+                        <li><b>1</b><span><strong>Read manifests</strong>Group, artifact, modules, and dependencies. No build execution.</span></li>
+                        <li><b>2</b><span><strong>Parse Java</strong>Types, methods, calls, imports, and annotations with tree-sitter.</span></li>
+                        <li><b>3</b><span><strong>Resolve wiring</strong>Spring beans, Feign clients, Maven dependencies, and cross-repo keys.</span></li>
+                        <li><b>4</b><span><strong>Show health</strong>HEAD, dirty files, parse errors, and a stale badge.</span></li>
+                      </ol>
+                      <div class="note">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+                        <span><b>Zero tokens.</b> Indexing is deterministic main-process work. The agent pays only when it queries the graph.</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 2: overview -->
+  <section class="screen" id="screen-overview" role="tabpanel" aria-labelledby="tab-overview">
+    <div class="screen-note">
+      <div><span class="kicker">Screen 2</span><h2>Repo health and search</h2></div>
+      <p>The home screen. Health first, search second. Everything here is deterministic and free to refresh.</p>
+    </div>
+    <div class="app-window">
+      <div class="titlebar">
+        <div class="left"><span class="mark" style="width:18px;height:18px;font-size:9px;border-radius:5px">F</span><strong>Fid Coder</strong><span>·</span><span>Developer</span></div>
+        <div class="win-controls" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+      <div class="app-body">
+        <aside class="rail">
+          <div>
+            <div class="rail-label">Agents</div>
+            <div class="agent is-active"><span class="avatar">DV</span>Developer</div>
+            <div class="agent"><span class="avatar">DD</span>Datadog Analyst</div>
+            <div class="agent"><span class="avatar">GP</span>GIT PR Review</div>
+            <div class="agent"><span class="avatar">JR</span>JIRA agent</div>
+          </div>
+          <div class="rail-foot">System map is read-only.<br>File tools stay in one workspace.</div>
+        </aside>
+        <div class="workspace">
+          <div class="workspace-head">
+            <div class="breadcrumb"><b>Developer</b><span>/</span><span>System map</span></div>
+            <div class="head-actions">
+              <button class="btn btn-secondary" type="button">Project map</button>
+              <button class="btn btn-primary" type="button">System map</button>
+            </div>
+          </div>
+          <div class="dialog-wrap">
+            <div class="dialog">
+              <div class="dialog-head">
+                <div>
+                  <div class="dialog-kicker">Payments platform</div>
+                  <h2 class="dialog-title">System map</h2>
+                  <p class="dialog-sub">5 repos · 13,462 symbols · 27,450 edges · indexed 2m ago</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <button class="btn btn-secondary" type="button">↻ Index now</button>
+                  <button class="icon-btn" type="button" aria-label="Close">✕</button>
+                </div>
+              </div>
+              <div class="dialog-body">
+                <div class="stat-grid">
+                  <div class="stat"><b>5</b><span>Repositories</span></div>
+                  <div class="stat"><b>13,462</b><span>Symbols</span></div>
+                  <div class="stat"><b>27,450</b><span>Edges</span></div>
+                  <div class="stat"><b>0</b><span>Parse errors</span></div>
+                </div>
+
+                <label class="search">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input type="text" placeholder="Find a class, method, or path:line" aria-label="Find a symbol">
+                  <kbd>Ctrl K</kbd>
+                </label>
+                <p class="search-hint">Try <code>OrderService.find</code>, <code>CheckoutController.create</code>, or <code>PaymentController.java:54</code>.</p>
+
+                <table class="table">
+                  <thead>
+                    <tr><th>Repository</th><th>Build</th><th>HEAD</th><th>Indexed</th><th style="text-align:right">Symbols</th><th style="text-align:right">Edges</th><th>Status</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><div class="repo-name"><span class="repo-dot"></span>orders-api</div><div class="mono">com.acme:orders-api · orders-service</div></td>
+                      <td><span class="mono">Maven</span></td>
+                      <td><span class="mono">8f2c1a4</span></td>
+                      <td><span class="mono">2m ago</span></td>
+                      <td class="num">4,210</td><td class="num">9,301</td>
+                      <td><span class="chip ready">Ready</span></td>
+                    </tr>
+                    <tr>
+                      <td><div class="repo-name"><span class="repo-dot"></span>payments-api</div><div class="mono">com.acme:payments-api · payments-service</div></td>
+                      <td><span class="mono">Gradle</span></td>
+                      <td><span class="mono">31b7de9</span></td>
+                      <td><span class="mono">2m ago</span></td>
+                      <td class="num">3,180</td><td class="num">6,742</td>
+                      <td><span class="chip ready">Ready</span></td>
+                    </tr>
+                    <tr>
+                      <td><div class="repo-name"><span class="repo-dot stale"></span>inventory-api</div><div class="mono">com.acme:inventory-api · inventory-service</div></td>
+                      <td><span class="mono">Maven</span></td>
+                      <td><span class="mono">c91a04f</span></td>
+                      <td><span class="mono">6m ago</span></td>
+                      <td class="num">2,744</td><td class="num">5,118</td>
+                      <td><span class="chip stale">Stale · 2 files</span></td>
+                    </tr>
+                    <tr>
+                      <td><div class="repo-name"><span class="repo-dot"></span>notifications-api</div><div class="mono">com.acme:notifications-api · notifications-service</div></td>
+                      <td><span class="mono">Maven</span></td>
+                      <td><span class="mono">77e0b2c</span></td>
+                      <td><span class="mono">2m ago</span></td>
+                      <td class="num">1,906</td><td class="num">3,402</td>
+                      <td><span class="chip ready">Ready</span></td>
+                    </tr>
+                    <tr>
+                      <td><div class="repo-name"><span class="repo-dot"></span>shared-lib</div><div class="mono">com.acme:shared-lib · library</div></td>
+                      <td><span class="mono">Maven</span></td>
+                      <td><span class="mono">4ad9c81</span></td>
+                      <td><span class="mono">2m ago</span></td>
+                      <td class="num">1,422</td><td class="num">2,887</td>
+                      <td><span class="chip ready">Ready</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div class="note">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+                  <span><b>inventory-api is stale.</b> Queries still answer from the last index and label the row stale. The next index re-parses the two changed files and their callers.</span>
+                </div>
+
+                <div class="token-note"><span>Index cost <b>0 tokens</b> · 5 tool schemas · results capped at <b>4,000 chars</b></span><span>last full index <b>2m 14s</b></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 3: locate -->
+  <section class="screen" id="screen-locate" role="tabpanel" aria-labelledby="tab-locate" hidden>
+    <div class="screen-note">
+      <div><span class="kicker">Screen 3</span><h2>Locate a symbol</h2></div>
+      <p>The left is the result set; the right is the selected node, its callers, and its callees. Every row carries provenance.</p>
+    </div>
+    <div class="app-window">
+      <div class="titlebar">
+        <div class="left"><span class="mark" style="width:18px;height:18px;font-size:9px;border-radius:5px">F</span><strong>Fid Coder</strong><span>·</span><span>Developer</span></div>
+        <div class="win-controls" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+      <div class="app-body">
+        <aside class="rail">
+          <div>
+            <div class="rail-label">Agents</div>
+            <div class="agent is-active"><span class="avatar">DV</span>Developer</div>
+            <div class="agent"><span class="avatar">DD</span>Datadog Analyst</div>
+            <div class="agent"><span class="avatar">GP</span>GIT PR Review</div>
+            <div class="agent"><span class="avatar">JR</span>JIRA agent</div>
+          </div>
+          <div class="rail-foot">System map is read-only.<br>File tools stay in one workspace.</div>
+        </aside>
+        <div class="workspace">
+          <div class="workspace-head">
+            <div class="breadcrumb"><b>Developer</b><span>/</span><span>System map</span></div>
+            <div class="head-actions">
+              <button class="btn btn-secondary" type="button">Project map</button>
+              <button class="btn btn-primary" type="button">System map</button>
+            </div>
+          </div>
+          <div class="dialog-wrap">
+            <div class="dialog">
+              <div class="dialog-head">
+                <div>
+                  <div class="dialog-kicker">Search</div>
+                  <h2 class="dialog-title">OrderService.find</h2>
+                  <p class="dialog-sub">2 matches in orders-api · stale=0</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <button class="btn btn-secondary" type="button">Path</button>
+                  <button class="icon-btn" type="button" aria-label="Close">✕</button>
+                </div>
+              </div>
+              <div class="dialog-body">
+                <label class="search" style="margin-bottom:12px">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input type="text" value="OrderService.find" aria-label="Search symbol">
+                  <kbd>Enter</kbd>
+                </label>
+
+                <div class="locate">
+                  <div class="panel">
+                    <div class="panel-head"><span>Results · 2</span><span class="chip ready">stale=0</span></div>
+                    <div>
+                      <button class="node-row is-selected" type="button"
+                        data-title="OrderService.find(long)"
+                        data-repo="orders-api"
+                        data-path="services/orders/src/main/java/com/acme/orders/OrderService.java:42-58"
+                        data-sig="public Order find(long id)">
+                        <div class="node-top">
+                          <span class="node-name">OrderService.find(long)</span>
+                          <span class="chip resolved">resolved</span>
+                        </div>
+                        <div class="node-path">services/orders/.../OrderService.java:42</div>
+                      </button>
+                      <button class="node-row" type="button"
+                        data-title="OrderService.find(java.lang.String)"
+                        data-repo="orders-api"
+                        data-path="services/orders/src/main/java/com/acme/orders/OrderService.java:57-70"
+                        data-sig="public Order find(String reference)">
+                        <div class="node-top">
+                          <span class="node-name">OrderService.find(String)</span>
+                          <span class="chip resolved">resolved</span>
+                        </div>
+                        <div class="node-path">services/orders/.../OrderService.java:57</div>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="panel" id="locate-detail">
+                    <div class="detail">
+                      <h3 data-field="title">OrderService.find(long)</h3>
+                      <div class="detail-meta"><span data-field="repo">orders-api</span> · <span data-field="path">OrderService.java:42-58</span></div>
+                      <div class="code" data-field="sig">public Order find(long id)</div>
+
+                      <div class="subhead"><span>Callers · 4</span><span>inbound</span></div>
+                      <div class="edge-list">
+                        <div class="edge">
+                          <div><div class="edge-name">CheckoutController.create</div><div class="edge-meta">orders-api · CheckoutController.java:31 · calls</div></div>
+                          <span class="chip resolved">resolved</span>
+                        </div>
+                        <div class="edge">
+                          <div><div class="edge-name">OrderEventHandler.onOrderCreated</div><div class="edge-meta">orders-api · OrderEventHandler.java:88 · calls</div></div>
+                          <span class="chip resolved">resolved</span>
+                        </div>
+                        <div class="edge">
+                          <div><div class="edge-name">PaymentReconciler.reconcile</div><div class="edge-meta">payments-api · PaymentReconciler.java:64 · http_calls</div></div>
+                          <span class="chip inferred">inferred</span>
+                        </div>
+                        <div class="edge">
+                          <div><div class="edge-name">OrderLookupJob.run</div><div class="edge-meta">notifications-api · OrderLookupJob.java:27 · http_calls</div></div>
+                          <span class="chip inferred">inferred</span>
+                        </div>
+                      </div>
+
+                      <div class="subhead"><span>Calls · 2</span><span>outbound</span></div>
+                      <div class="edge-list">
+                        <div class="edge">
+                          <div><div class="edge-name">OrderRepository.findById</div><div class="edge-meta">orders-api · OrderRepository.java:19 · calls</div></div>
+                          <span class="chip resolved">resolved</span>
+                        </div>
+                        <div class="edge">
+                          <div><div class="edge-name">PricingClient.quote</div><div class="edge-meta">maven:com.acme:pricing-client · calls</div></div>
+                          <span class="chip external">external</span>
+                        </div>
+                      </div>
+
+                      <div class="detail-actions">
+                        <button class="btn btn-primary" type="button">Open file</button>
+                        <button class="btn btn-secondary" type="button">Trace path</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="token-note"><span>1 call · 2 rows · <b>612 chars</b></span><span>next: <b>system_related id=n_7f3a direction=in</b></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 4: path -->
+  <section class="screen" id="screen-path" role="tabpanel" aria-labelledby="tab-path" hidden>
+    <div class="screen-note">
+      <div><span class="kicker">Screen 4</span><h2>Cross-repo path</h2></div>
+      <p>One shortest path, across repos. The agent gets numbered hops; the dialog draws the same path. Amber means inferred — confirm it once.</p>
+    </div>
+    <div class="app-window">
+      <div class="titlebar">
+        <div class="left"><span class="mark" style="width:18px;height:18px;font-size:9px;border-radius:5px">F</span><strong>Fid Coder</strong><span>·</span><span>Developer</span></div>
+        <div class="win-controls" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+      <div class="app-body">
+        <aside class="rail">
+          <div>
+            <div class="rail-label">Agents</div>
+            <div class="agent is-active"><span class="avatar">DV</span>Developer</div>
+            <div class="agent"><span class="avatar">DD</span>Datadog Analyst</div>
+            <div class="agent"><span class="avatar">GP</span>GIT PR Review</div>
+            <div class="agent"><span class="avatar">JR</span>JIRA agent</div>
+          </div>
+          <div class="rail-foot">System map is read-only.<br>File tools stay in one workspace.</div>
+        </aside>
+        <div class="workspace">
+          <div class="workspace-head">
+            <div class="breadcrumb"><b>Developer</b><span>/</span><span>System map</span></div>
+            <div class="head-actions">
+              <button class="btn btn-secondary" type="button">Project map</button>
+              <button class="btn btn-primary" type="button">System map</button>
+            </div>
+          </div>
+          <div class="dialog-wrap">
+            <div class="dialog">
+              <div class="dialog-head">
+                <div>
+                  <div class="dialog-kicker">Path</div>
+                  <h2 class="dialog-title">CheckoutController.create → PaymentController.charge</h2>
+                  <p class="dialog-sub">5 hops · 2 repos · 1 inferred</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <button class="btn btn-secondary" type="button">Impact</button>
+                  <button class="icon-btn" type="button" aria-label="Close">✕</button>
+                </div>
+              </div>
+              <div class="dialog-body">
+                <div class="path-summary">
+                  <span class="chip resolved">orders-api · 3 hops</span>
+                  <span class="chip inferred">payments-api · 2 hops</span>
+                  <span class="chip external">1 external boundary</span>
+                </div>
+
+                <div class="path-wrap">
+                  <div class="path-flow">
+                    <button class="path-card is-active" type="button"
+                      data-title="CheckoutController.create"
+                      data-repo="orders-api"
+                      data-path="CheckoutController.java:28"
+                      data-note="POST /checkout · calls OrderService.find(long)">
+                      <div class="repo">orders-api</div>
+                      <h4>CheckoutController.create</h4>
+                      <p>CheckoutController.java:28</p>
+                      <span class="chip resolved">resolved</span>
+                    </button>
+                    <div class="path-arrow"><span>calls</span><span class="line"></span></div>
+                    <button class="path-card" type="button"
+                      data-title="OrderService.find"
+                      data-repo="orders-api"
+                      data-path="OrderService.java:42"
+                      data-note="find(long): Order · calls PaymentClient.charge">
+                      <div class="repo">orders-api</div>
+                      <h4>OrderService.find</h4>
+                      <p>OrderService.java:42</p>
+                      <span class="chip resolved">resolved</span>
+                    </button>
+                    <div class="path-arrow"><span>calls</span><span class="line"></span></div>
+                    <button class="path-card" type="button"
+                      data-title="PaymentClient.charge"
+                      data-repo="orders-api"
+                      data-path="PaymentClient.java:18"
+                      data-note="@FeignClient(&quot;payments-service&quot;) · POST /payments/charge">
+                      <div class="repo">orders-api</div>
+                      <h4>PaymentClient.charge</h4>
+                      <p>PaymentClient.java:18</p>
+                      <span class="chip resolved">resolved</span>
+                    </button>
+                    <div class="path-arrow"><span>http_calls · inferred</span><span class="line"></span></div>
+                    <button class="path-card" type="button"
+                      data-title="PaymentController.charge"
+                      data-repo="payments-api"
+                      data-path="PaymentController.java:54"
+                      data-note="POST /payments/charge · calls PaymentService.charge">
+                      <div class="repo">payments-api</div>
+                      <h4>PaymentController.charge</h4>
+                      <p>PaymentController.java:54</p>
+                      <span class="chip inferred">inferred</span>
+                    </button>
+                    <div class="path-arrow"><span>calls</span><span class="line"></span></div>
+                    <button class="path-card" type="button"
+                      data-title="PaymentService.charge"
+                      data-repo="payments-api"
+                      data-path="PaymentService.java:31"
+                      data-note="charge(Order): Receipt · no further calls">
+                      <div class="repo">payments-api</div>
+                      <h4>PaymentService.charge</h4>
+                      <p>PaymentService.java:31</p>
+                      <span class="chip resolved">resolved</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="path-detail" id="path-detail">
+                  <h4>CheckoutController.create</h4>
+                  <p>orders-api · CheckoutController.java:28 · POST /checkout · calls OrderService.find(long)</p>
+                </div>
+
+                <div class="needs-you">
+                  <p><b>1 inferred hop.</b> <code>payments-service</code> is mapped to <code>payments-api</code> by name. Confirm it once and the edge becomes resolved.</p>
+                  <div style="display:flex;gap:7px;flex:none">
+                    <button class="btn btn-primary" type="button" data-confirm-path>Confirm mapping</button>
+                    <button class="btn btn-secondary" type="button">Open connections</button>
+                  </div>
+                </div>
+
+                <div class="token-note"><span>1 call · 5 hops · <b>744 chars</b></span><span>next: <b>system_impact id=n_7f3a</b></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 5: impact -->
+  <section class="screen" id="screen-impact" role="tabpanel" aria-labelledby="tab-impact" hidden>
+    <div class="screen-note">
+      <div><span class="kicker">Screen 5</span><h2>Blast radius</h2></div>
+      <p>Change two methods, see what breaks across the system. This is the question <code>search_text</code> cannot answer.</p>
+    </div>
+    <div class="app-window">
+      <div class="titlebar">
+        <div class="left"><span class="mark" style="width:18px;height:18px;font-size:9px;border-radius:5px">F</span><strong>Fid Coder</strong><span>·</span><span>Developer</span></div>
+        <div class="win-controls" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+      <div class="app-body">
+        <aside class="rail">
+          <div>
+            <div class="rail-label">Agents</div>
+            <div class="agent is-active"><span class="avatar">DV</span>Developer</div>
+            <div class="agent"><span class="avatar">DD</span>Datadog Analyst</div>
+            <div class="agent"><span class="avatar">GP</span>GIT PR Review</div>
+            <div class="agent"><span class="avatar">JR</span>JIRA agent</div>
+          </div>
+          <div class="rail-foot">System map is read-only.<br>File tools stay in one workspace.</div>
+        </aside>
+        <div class="workspace">
+          <div class="workspace-head">
+            <div class="breadcrumb"><b>Developer</b><span>/</span><span>System map</span></div>
+            <div class="head-actions">
+              <button class="btn btn-secondary" type="button">Project map</button>
+              <button class="btn btn-primary" type="button">System map</button>
+            </div>
+          </div>
+          <div class="dialog-wrap">
+            <div class="dialog">
+              <div class="dialog-head">
+                <div>
+                  <div class="dialog-kicker">Impact</div>
+                  <h2 class="dialog-title">HEAD~1 → HEAD</h2>
+                  <p class="dialog-sub">2 changed symbols · 6 affected · 3 repos</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <button class="btn btn-secondary" type="button">↻ Reindex</button>
+                  <button class="icon-btn" type="button" aria-label="Close">✕</button>
+                </div>
+              </div>
+              <div class="dialog-body">
+                <div class="impact-summary">
+                  <div class="stat"><b>2</b><span>Changed symbols</span></div>
+                  <div class="stat"><b>6</b><span>Affected symbols</span></div>
+                  <div class="stat"><b>3</b><span>Repositories</span></div>
+                  <div class="stat"><b>1</b><span>Inferred edge</span></div>
+                </div>
+
+                <div class="impact">
+                  <div class="panel">
+                    <div class="panel-head"><span>Changed in orders-api</span><span>git diff</span></div>
+                    <div class="panel-body">
+                      <div class="impact-row">
+                        <div><div class="name">OrderService.find(long)</div><div class="kind">modified · OrderService.java:42</div></div>
+                        <span class="chip resolved">resolved</span>
+                      </div>
+                      <div class="impact-row">
+                        <div><div class="name">OrderMapper.toDto</div><div class="kind">modified · OrderMapper.java:67</div></div>
+                        <span class="chip resolved">resolved</span>
+                      </div>
+                      <div class="diff">
+                        <div class="del">- public Order find(long id) {</div>
+                        <div class="add">+ public Order find(long id, boolean includeItems) {</div>
+                        <div class="add">+   this.includeItems = includeItems;</div>
+                      </div>
+                      <div class="note" style="margin-top:10px">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
+                        <span><b>Signature change.</b> 4 direct callers, 2 cross-repo callers, 1 test.</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="panel">
+                    <div class="panel-head"><span>Affected symbols</span><span>6 rows</span></div>
+                    <div class="panel-body">
+                      <div class="impact-group">
+                        <div class="impact-group-head"><span>orders-api</span><span>3</span></div>
+                        <div class="impact-row"><div><div class="name">CheckoutController.create</div><div class="kind">caller · CheckoutController.java:31</div></div><span class="chip resolved">resolved</span></div>
+                        <div class="impact-row"><div><div class="name">OrderEventHandler.onOrderCreated</div><div class="kind">caller · OrderEventHandler.java:88</div></div><span class="chip resolved">resolved</span></div>
+                        <div class="impact-row"><div><div class="name">OrderLookupJob.run</div><div class="kind">caller · OrderLookupJob.java:27</div></div><span class="chip name">name</span></div>
+                      </div>
+                      <div class="impact-group">
+                        <div class="impact-group-head"><span>payments-api</span><span>2</span></div>
+                        <div class="impact-row"><div><div class="name">PaymentReconciler.reconcile</div><div class="kind">http_calls · PaymentReconciler.java:64</div></div><span class="chip inferred">inferred</span></div>
+                        <div class="impact-row"><div><div class="name">PaymentController.charge</div><div class="kind">http_calls · PaymentController.java:54</div></div><span class="chip inferred">inferred</span></div>
+                      </div>
+                      <div class="impact-group">
+                        <div class="impact-group-head"><span>notifications-api</span><span>1</span></div>
+                        <div class="impact-row"><div><div class="name">OrderEmailJob.run</div><div class="kind">http_calls · OrderEmailJob.java:41</div></div><span class="chip inferred">inferred</span></div>
+                      </div>
+                      <div class="impact-group">
+                        <div class="impact-group-head"><span>inventory-api · shared-lib</span><span>0</span></div>
+                        <div class="impact-row"><div><div class="name">No affected symbols</div><div class="kind">no inbound edges</div></div><span class="chip external">none</span></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="note">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+                  <span><b>2 inferred edges.</b> Confirm the <code>payments-service</code> and <code>notifications-service</code> mappings before treating this as a complete blast radius.</span>
+                </div>
+
+                <div class="token-note"><span>1 call · 14 rows · <b>1.1k chars</b></span><span>vs. search + 3 file reads · <b>~8.4k tokens</b></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 6: chat -->
+  <section class="screen" id="screen-chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
+    <div class="screen-note">
+      <div><span class="kicker">Screen 6</span><h2>In the chat</h2></div>
+      <p>The agent's view. Four tool calls maximum; each card is a few hundred characters, not a file.</p>
+    </div>
+    <div class="app-window">
+      <div class="titlebar">
+        <div class="left"><span class="mark" style="width:18px;height:18px;font-size:9px;border-radius:5px">F</span><strong>Fid Coder</strong><span>·</span><span>Developer</span></div>
+        <div class="win-controls" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+      <div class="app-body">
+        <aside class="rail">
+          <div>
+            <div class="rail-label">Agents</div>
+            <div class="agent is-active"><span class="avatar">DV</span>Developer</div>
+            <div class="agent"><span class="avatar">DD</span>Datadog Analyst</div>
+            <div class="agent"><span class="avatar">GP</span>GIT PR Review</div>
+            <div class="agent"><span class="avatar">JR</span>JIRA agent</div>
+          </div>
+          <div class="rail-foot">System map is read-only.<br>File tools stay in one workspace.</div>
+        </aside>
+        <div class="workspace">
+          <div class="workspace-head">
+            <div class="breadcrumb"><b>Developer</b><span>/</span><span>New chat</span></div>
+            <div class="chat-head-chips">
+              <span class="chip ready">5 repos</span>
+              <span class="chip stale">1 stale</span>
+              <button class="btn btn-secondary" type="button">System map</button>
+            </div>
+          </div>
+          <div class="chat-shell">
+            <div class="chat-scroll">
+              <div class="chat-column">
+                <div class="msg-user">Checkout is slow after the last deploy. Where does <code>OrderService.find</code> get called from payments?</div>
+                <div class="msg-assistant">
+                  <p><code>OrderService.find(long)</code> has <b>4 inbound callers</b>. Two are cross-repo: <code>PaymentReconciler.reconcile</code> in <b>payments-api</b> and <code>OrderLookupJob.run</code> in <b>notifications-api</b>. Both are <span class="chip inferred">inferred</span> through the service map.</p>
+                  <div class="tool-stack">
+                    <div class="tool-card">
+                      <div class="tool-head"><b>system_locate</b><span class="chip resolved">2 rows</span><span class="tool-meta">612 chars · 12ms</span></div>
+                      <div class="tool-body">OrderService.find(long) · orders-api · OrderService.java:42</div>
+                    </div>
+                    <div class="tool-card">
+                      <div class="tool-head"><b>system_related</b><span class="chip resolved">4 inbound</span><span class="tool-meta">480 chars · 9ms</span></div>
+                      <div class="tool-body">CheckoutController.create, PaymentReconciler.reconcile, …</div>
+                    </div>
+                    <div class="tool-card">
+                      <div class="tool-head"><b>system_path</b><span class="chip inferred">5 hops</span><span class="tool-meta">744 chars · 14ms</span></div>
+                      <div class="tool-body">CheckoutController.create → PaymentController.charge</div>
+                    </div>
+                    <div class="tool-card read">
+                      <div class="tool-head"><b>file_read</b><span class="chip name">lines 42-58</span><span class="tool-meta">1,120 chars · 8ms</span></div>
+                      <div class="tool-body">OrderService.java · read on demand</div>
+                    </div>
+                  </div>
+                  <p>The shortest path from <code>CheckoutController.create</code> to <code>PaymentController.charge</code> is <b>5 hops across 2 repos</b>. The Feign hop is the only inferred edge.</p>
+                  <p class="sources">Sources: <code>OrderService.java:42</code> · <code>PaymentReconciler.java:64</code> · <code>PaymentController.java:54</code></p>
+                  <div class="turn-cost">
+                    <span><b>3</b> graph calls</span>
+                    <span><b>1</b> file read</span>
+                    <span><b>2.8k</b> input</span>
+                    <span><b>410</b> output</span>
+                    <span class="save">−66% vs search</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="composer">
+              <div class="composer-box"><span>Ask about a symbol, a caller, or a path…</span><button class="btn btn-primary" type="button">Send</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen 7: connections -->
+  <section class="screen" id="screen-connections" role="tabpanel" aria-labelledby="tab-connections" hidden>
+    <div class="screen-note">
+      <div><span class="kicker">Screen 7</span><h2>Confirm the service map</h2></div>
+      <p>The service-to-repo map is the hardest correctness surface. Fid Coder proposes; you confirm. It never silently guesses.</p>
+    </div>
+    <div class="app-window">
+      <div class="titlebar">
+        <div class="left"><span class="mark" style="width:18px;height:18px;font-size:9px;border-radius:5px">F</span><strong>Fid Coder</strong><span>·</span><span>Developer</span></div>
+        <div class="win-controls" aria-hidden="true"><i></i><i></i><i></i></div>
+      </div>
+      <div class="app-body">
+        <aside class="rail">
+          <div>
+            <div class="rail-label">Agents</div>
+            <div class="agent is-active"><span class="avatar">DV</span>Developer</div>
+            <div class="agent"><span class="avatar">DD</span>Datadog Analyst</div>
+            <div class="agent"><span class="avatar">GP</span>GIT PR Review</div>
+            <div class="agent"><span class="avatar">JR</span>JIRA agent</div>
+          </div>
+          <div class="rail-foot">System map is read-only.<br>File tools stay in one workspace.</div>
+        </aside>
+        <div class="workspace">
+          <div class="workspace-head">
+            <div class="breadcrumb"><b>Developer</b><span>/</span><span>System map</span></div>
+            <div class="head-actions">
+              <button class="btn btn-secondary" type="button">Project map</button>
+              <button class="btn btn-primary" type="button">System map</button>
+            </div>
+          </div>
+          <div class="dialog-wrap">
+            <div class="dialog">
+              <div class="dialog-head">
+                <div>
+                  <div class="dialog-kicker">Connections</div>
+                  <h2 class="dialog-title">Service names</h2>
+                  <p class="dialog-sub">5 confirmed · 1 needs you</p>
+                </div>
+                <button class="icon-btn" type="button" aria-label="Close">✕</button>
+              </div>
+              <div class="dialog-body">
+                <table class="table map-table">
+                  <thead>
+                    <tr><th>Service</th><th>Repository</th><th>Evidence</th><th>Status</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><span class="mono" style="color:var(--ink)">orders-service</span></td>
+                      <td><div class="repo-name"><span class="repo-dot"></span>orders-api</div></td>
+                      <td><span class="mono">spring.application.name</span></td>
+                      <td class="status-cell"><span class="chip resolved">Confirmed</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="mono" style="color:var(--ink)">payments-service</span></td>
+                      <td><div class="repo-name"><span class="repo-dot"></span>payments-api</div></td>
+                      <td><span class="mono">spring.application.name</span></td>
+                      <td class="status-cell"><span class="chip resolved">Confirmed</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="mono" style="color:var(--ink)">inventory-service</span></td>
+                      <td><div class="repo-name"><span class="repo-dot"></span>inventory-api</div></td>
+                      <td><span class="mono">spring.application.name</span></td>
+                      <td class="status-cell"><span class="chip resolved">Confirmed</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="mono" style="color:var(--ink)">notifications-service</span></td>
+                      <td><div class="repo-name"><span class="repo-dot"></span>notifications-api</div></td>
+                      <td><span class="mono">spring.application.name</span></td>
+                      <td class="status-cell"><span class="chip resolved">Confirmed</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="mono" style="color:var(--ink)">shared-lib</span></td>
+                      <td><div class="repo-name"><span class="repo-dot"></span>shared-lib</div></td>
+                      <td><span class="mono">Maven artifact</span></td>
+                      <td class="status-cell"><span class="chip name">Auto</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="mono" style="color:var(--ink)">billing-service</span></td>
+                      <td><span class="mono">—</span></td>
+                      <td><span class="mono">@FeignClient(name=&quot;billing-service&quot;)</span></td>
+                      <td class="status-cell" id="billing-status"><span class="chip inferred">Needs you</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div class="needs-you">
+                  <p><b>billing-service is referenced by orders-api but is not in this system.</b> Add its repository, or mark it external so the path stops cleanly instead of guessing.</p>
+                  <div style="display:flex;gap:7px;flex:none">
+                    <button class="btn btn-primary" type="button" id="add-billing">Add billing-api</button>
+                    <button class="btn btn-secondary" type="button">Mark external</button>
+                  </div>
+                </div>
+
+                <div class="note">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
+                  <span><b>Golden rule:</b> emit no edge rather than a wrong edge. A missing caller is a gap; a wrong caller sends the agent to the wrong file.</span>
+                </div>
+
+                <div class="token-note"><span><b>0 model calls.</b> This map feeds system_path and system_impact.</span><span>stored in local SQLite</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="page-foot">
+    Design mock only. The implementation contract is in <code>docs/system-graph-implementation.md</code>.
+    Fid Coder still gives each agent one workspace; the system map is read-only and separate.
+  </footer>
+</div>
+
+<script>
+  const tabs = Array.from(document.querySelectorAll('.tab'));
+  const screens = Array.from(document.querySelectorAll('.screen'));
+
+  function showScreen(id) {
+    tabs.forEach((tab) => {
+      const on = tab.dataset.screen === id;
+      tab.classList.toggle('is-active', on);
+      tab.setAttribute('aria-selected', String(on));
+    });
+    screens.forEach((screen) => {
+      screen.hidden = screen.id !== 'screen-' + id;
+    });
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => showScreen(tab.dataset.screen));
+  });
+
+  const locateRows = Array.from(document.querySelectorAll('.node-row'));
+  const locateDetail = document.getElementById('locate-detail');
+  locateRows.forEach((row) => {
+    row.addEventListener('click', () => {
+      locateRows.forEach((item) => item.classList.remove('is-selected'));
+      row.classList.add('is-selected');
+      if (!locateDetail) return;
+      locateDetail.querySelector('[data-field="title"]').textContent = row.dataset.title;
+      locateDetail.querySelector('[data-field="repo"]').textContent = row.dataset.repo;
+      locateDetail.querySelector('[data-field="path"]').textContent = row.dataset.path;
+      locateDetail.querySelector('[data-field="sig"]').textContent = row.dataset.sig;
+    });
+  });
+
+  const pathCards = Array.from(document.querySelectorAll('.path-card'));
+  const pathDetail = document.getElementById('path-detail');
+  pathCards.forEach((card) => {
+    card.addEventListener('click', () => {
+      pathCards.forEach((item) => item.classList.remove('is-active'));
+      card.classList.add('is-active');
+      if (!pathDetail) return;
+      pathDetail.querySelector('h4').textContent = card.dataset.title;
+      pathDetail.querySelector('p').textContent =
+        card.dataset.repo + ' · ' + card.dataset.path + ' · ' + card.dataset.note;
+    });
+  });
+
+  const indexButton = document.getElementById('index-btn');
+  const progressWrap = document.getElementById('index-progress-wrap');
+  const progressBar = document.getElementById('index-progress');
+  let indexing = false;
+  if (indexButton) {
+    indexButton.addEventListener('click', () => {
+      if (indexing || indexButton.dataset.done === '1') return;
+      indexing = true;
+      indexButton.disabled = true;
+      progressWrap.hidden = false;
+      let percent = 0;
+      const timer = setInterval(() => {
+        percent = Math.min(100, percent + 10);
+        progressBar.style.width = percent + '%';
+        if (percent < 100) {
+          indexButton.textContent = 'Indexing ' + Math.min(5, Math.ceil(percent / 20)) + '/5…';
+        } else {
+          clearInterval(timer);
+          indexButton.textContent = 'Indexed 5 repositories';
+          indexButton.dataset.done = '1';
+          indexButton.classList.remove('btn-primary');
+          indexButton.classList.add('btn-secondary');
+          indexButton.disabled = false;
+          indexing = false;
+        }
+      }, 220);
+    });
+  }
+
+  const confirmPath = document.querySelector('[data-confirm-path]');
+  if (confirmPath) {
+    confirmPath.addEventListener('click', () => {
+      confirmPath.textContent = 'Mapping confirmed';
+      confirmPath.disabled = true;
+      confirmPath.classList.remove('btn-primary');
+      confirmPath.classList.add('btn-secondary');
+    });
+  }
+
+  const addBilling = document.getElementById('add-billing');
+  if (addBilling) {
+    addBilling.addEventListener('click', () => {
+      addBilling.textContent = 'billing-api added';
+      addBilling.disabled = true;
+      addBilling.classList.remove('btn-primary');
+      addBilling.classList.add('btn-secondary');
+      const status = document.getElementById('billing-status');
+      if (status) status.innerHTML = '<span class="chip indexing">Indexing</span>';
+    });
+  }
+</script>
+</body>
+</html>

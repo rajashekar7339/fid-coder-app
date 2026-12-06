@@ -17,7 +17,7 @@ Fid Coder reads skills from:
 - **Workspace** — `.skills`, `.github/skills`, `.agents/skills`, and `.claude/skills` under the selected agent's workspace folder.
 - **Your skills** — `%USERPROFILE%\.fid_coder_app\skills`. Uploads go here.
 - **Copilot** — `~/.copilot/skills` and `~/.agents/skills`.
-- **Built-in** — the app's own `skills` folder. It starts with **Review a change**, **Review architecture**, **Write lean**, and **Make an HTML report**.
+- **Built-in** — the app's own `skills` folder. It starts with **Review a change**, **Review architecture**, **Write lean**, **Make an HTML report**, and **Modernize a Java performance harness**.
 
 The first copy of an id wins: workspace, then your skills, then Copilot, then built-in. The library lists the winning copy and reports hidden duplicates.
 
@@ -52,6 +52,10 @@ Type `/skills` alone to open the Skills library.
 The built-in **Make an HTML report** skill turns an investigation into one standalone HTML page: a leadership brief, memo, comparison, status page, or incident review. Ask for one in normal language; the assistant can call `list_skills` and load this skill when it fits. The skill reads its built-in template, writes `reports/<slug>-<date>.html` inside the workspace, and keeps every source in a Sources section.
 
 It needs Agent mode and a workspace folder. Ask mode is read-only, so it cannot write the file. Open the report in a browser to read it, print it, or share it. The page has no scripts or external requests and includes a "Review before sharing" footer.
+
+## Modernize a Java performance harness
+
+The built-in **Modernize a Java performance harness** skill guides a migration of a shell-driven Java load-test repo: inventory the scripts, move operator-editable values into a validated Java configuration, add characterization tests, and migrate one scenario at a time. It keeps the existing `scripts/*.sh` entry points as thin wrappers, never runs a load test, and stamps results with the harness version and configuration so baselines stay comparable. Use it in Agent mode for the change; Ask mode can use it for the inventory and plan.
 
 ## Versions
 

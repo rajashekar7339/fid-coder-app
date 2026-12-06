@@ -146,6 +146,7 @@ type Props = {
   onRetryModels: () => void;
   onToggleDesk: () => void;
   onOpenSkills: () => void;
+  onOpenSystem: () => void;
   onOpenHelp: () => void;
   skillSeed: string | null;
   onSkillSeedUsed: () => void;
@@ -336,6 +337,7 @@ export function ChatView({
   onRetryModels,
   onToggleDesk,
   onOpenSkills,
+  onOpenSystem,
   onOpenHelp,
   skillSeed,
   onSkillSeedUsed,
@@ -567,6 +569,11 @@ export function ChatView({
     if (command.id === "files") {
       if (commandDraft) setDraft("");
       onOpenChanges({});
+      return;
+    }
+    if (command.id === "system") {
+      if (commandDraft) setDraft("");
+      onOpenSystem();
       return;
     }
     if (command.ui) {
@@ -1312,6 +1319,15 @@ export function ChatView({
               ) : null}
             </button>
           ) : null}
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Open system map"
+            title="Search callers, paths, and impact across the local Java repositories"
+            onClick={onOpenSystem}
+          >
+            <Network size={15} />
+          </button>
           <button
             ref={mapButton}
             type="button"

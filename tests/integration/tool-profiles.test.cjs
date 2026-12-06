@@ -150,6 +150,22 @@ test("the browser profile gets the read-only Datadog browser tools", () => {
   assert.equal(names.includes("file_write"), false);
 });
 
+test("system graph tools are on Developer and Ask, and off Browser, Datadog, and review", () => {
+  const names = ["system_status", "system_locate", "system_related", "system_path", "system_impact"];
+  const ask = askTools().map((tool) => tool.name);
+  const developer = toolsForAgent("developer").map((tool) => tool.name);
+  const all = toolsForAgent("all").map((tool) => tool.name);
+  for (const name of names) {
+    assert.equal(ask.filter((item) => item === name).length, 1, name);
+    assert.equal(developer.includes(name), true, name);
+    assert.equal(all.includes(name), true, name);
+    assert.equal(toolsForAgent("browser").some((tool) => tool.name === name), false, name);
+    assert.equal(toolsForAgent("datadog").some((tool) => tool.name === name), false, name);
+    assert.equal(reviewTools().some((tool) => tool.name === name), false, name);
+    assert.equal(routineCreateTools().some((tool) => tool.name === name), false, name);
+  }
+});
+
 test("table and Confluence tools follow the mode rules", () => {
   const ask = askTools().map((tool) => tool.name);
   assert.equal(ask.includes("table_read"), true);

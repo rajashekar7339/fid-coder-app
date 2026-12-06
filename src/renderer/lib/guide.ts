@@ -14,6 +14,7 @@ import queueWhileRunningImage from "../../../docs/guide/images/queue-while-runni
 import routineHistoryImage from "../../../docs/guide/images/routine-history.png";
 import sidebarWorkingImage from "../../../docs/guide/images/sidebar-working.png";
 import skillsLibraryImage from "../../../docs/guide/images/skills-library.png";
+import systemMapImage from "../../../docs/guide/images/system-map.png";
 import skillsUseImage from "../../../docs/guide/images/skills-use.png";
 
 export type GuideArticle = {
@@ -58,7 +59,7 @@ const SOURCES: GuideSource[] = [
     title: "Understand a codebase",
     group: "Using Fid Coder",
     summary:
-      "Use Ask mode, starter prompts, the project map, architecture review, flow diagrams, and clickable file evidence without making code changes.",
+      "Use Ask mode, starter prompts, the project map, the system map, architecture review, flow diagrams, and clickable file evidence without making code changes.",
     readMinutes: 6,
     file: "understand-a-codebase.md",
   },
@@ -126,6 +127,7 @@ const EXPLICIT_IMAGES: Record<string, string> = {
   "sidebar-working.png": sidebarWorkingImage,
   "skills-library.png": skillsLibraryImage,
   "skills-use.png": skillsUseImage,
+  "system-map.png": systemMapImage,
 };
 
 function docFor(file: string): string {

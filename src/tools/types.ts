@@ -78,6 +78,14 @@ export type SkillActivation = {
   files: SkillFile[];
 };
 
+export type SystemPort = {
+  status(): Promise<string>;
+  locate(input: { symbol: string; repo?: string; kind?: string; id?: string; limit?: number }): Promise<string>;
+  related(input: { id: string; direction?: "in" | "out" | "both"; kind?: string; depth?: number; limit?: number }): Promise<string>;
+  path(input: { from: string; to: string; maxHops?: number }): Promise<string>;
+  impact(input: { base?: string; head?: string; paths?: string[]; limit?: number }): Promise<string>;
+};
+
 export type ToolContext = {
   agentId: string;
   workspaceDir: string | null;
@@ -105,6 +113,7 @@ export type ToolContext = {
   saveSkill?: (draft: SkillDraft) => Promise<SkillSaveOutcome>;
   history?: HistoryPort;
   routines?: RoutinePort;
+  system?: SystemPort;
   log?: (message: string) => void;
 };
 

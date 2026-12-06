@@ -47,6 +47,13 @@ import type { AppPresence } from "./app-settings";
 import type { InboxView } from "./inbox";
 import type { CopilotUsageResult } from "./copilot-usage";
 import type { EnhanceResult } from "./enhance-prompt";
+import type {
+  SystemLocateResult,
+  SystemPathResult,
+  SystemProgress,
+  SystemRepoView,
+  SystemView,
+} from "./system-graph-types";
 
 export interface FidApi {
   agents: {
@@ -194,5 +201,31 @@ export interface FidApi {
     list: (workspaceDir?: string | null) => Promise<SkillCatalog>;
     read: (workspaceDir: string | null, id: string, source: SkillSource) => Promise<SkillContent | null>;
     install: () => Promise<SkillInstallResult>;
+  };
+  system: {
+    list: () => Promise<SystemView[]>;
+    create: (name: string) => Promise<SystemView>;
+    addRepo: (systemId: string, root: string) => Promise<SystemRepoView>;
+    removeRepo: (repoId: string) => Promise<void>;
+    status: (systemId: string) => Promise<SystemView>;
+    search: (systemId: string, input: { query: string; limit?: number }) => Promise<SystemLocateResult>;
+    index: (repoId: string) => Promise<{ started: boolean }>;
+    locate: (
+      systemId: string,
+      input: { symbol: string; repo?: string; kind?: string; id?: string; limit?: number },
+    ) => Promise<SystemLocateResult>;
+    related: (
+      systemId: string,
+      input: { id: string; direction?: "in" | "out" | "both"; kind?: string; depth?: number; limit?: number },
+    ) => Promise<SystemLocateResult>;
+    path: (systemId: string, input: { from: string; to: string; maxHops?: number }) => Promise<SystemPathResult>;
+    impact: (
+      systemId: string,
+      repoId: string,
+      input: { base?: string; head?: string; paths?: string[]; limit?: number },
+    ) => Promise<SystemLocateResult>;
+    confirmFeign: (systemId: string, clientName: string, repoId: string) => Promise<SystemView>;
+    onProgress: (callback: (progress: SystemProgress) => void) => number;
+    offProgress: (id: number) => void;
   };
 }
