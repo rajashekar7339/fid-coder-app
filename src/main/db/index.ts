@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { DatabaseSync } from "node:sqlite";
+import { systemId as newSystemId } from "../system/ids";
 import {
   DATADOG_AGENT_DESCRIPTION,
   DATADOG_AGENT_NAME,
@@ -231,6 +232,138 @@ const GIT_PROMPT = `You are a Git pull request review agent. Work only inside th
 const OLD_GUIDE_PERMISSION =
   " Do not edit files or run commands. If the user wants a change, tell them to switch to Code.";
 
+export type SystemRecord = {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RepoRecord = {
+  id: string;
+  systemId: string;
+  name: string;
+  root: string;
+  build: string;
+  groupId: string | null;
+  artifactId: string | null;
+  springName: string | null;
+  headSha: string | null;
+  dirty: boolean;
+  indexedAt: string | null;
+  indexStatus: string;
+  lastError: string | null;
+  parserVersion: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RepoStats = RepoRecord & {
+  nodes: number;
+  edges: number;
+  parseErrors: number;
+};
+
+export type StoredNode = {
+  id: string;
+  systemId: string;
+  repoId: string;
+  repoName: string;
+  kind: string;
+  name: string;
+  qualifiedName: string;
+  filePath: string | null;
+  lineStart: number | null;
+  lineEnd: number | null;
+  signature: string;
+  linkageKey: string | null;
+  httpMethod: string | null;
+  httpPath: string | null;
+  provenance: string;
+};
+
+export type StoredEdge = {
+  id: string;
+  systemId: string;
+  fromId: string;
+  toId: string;
+  kind: string;
+  provenance: string;
+  confidence: number;
+  detail: string | null;
+};
+
+export type StoredLink = {
+  edge: StoredEdge;
+  node: StoredNode;
+};
+
+export type GraphNodeWrite = {
+  id: string;
+  repoId: string;
+  kind: string;
+  name: string;
+  qualifiedName: string;
+  filePath: string | null;
+  lineStart: number | null;
+  lineEnd: number | null;
+  signature: string;
+  linkageKey: string | null;
+  httpMethod: string | null;
+  httpPath: string | null;
+  provenance: string;
+};
+
+export type GraphEdgeWrite = {
+  id: string;
+  fromId: string;
+  toId: string;
+  kind: string;
+  provenance: string;
+  confidence: number;
+  detail: string | null;
+};
+
+export type IndexRunRecord = {
+  id: string;
+  repoId: string;
+  startedAt: string;
+  endedAt: string | null;
+  status: string;
+  files: number;
+  nodes: number;
+  edges: number;
+  parseErrors: number;
+  durationMs: number | null;
+  error: string | null;
+};
+
+type RepoRow = {
+  id: string;
+  system_id: string;
+  name: string;
+  root: string;
+  build: string;
+  group_id: string | null;
+  artifact_id: string | null;
+  spring_name: string | null;
+  head_sha: string | null;
+  dirty: number;
+  indexed_at: string | null;
+  index_status: string;
+  last_error: string | null;
+  parser_version: number;
+  created_at: string;
+  updated_at: string;
+  nodes?: number;
+  edges?: number;
+  parse_errors?: number | null;
+};
+
+const NODE_SELECT = `n.id AS node_id, n.system_id, n.repo_id, r.name AS repo_name, n.kind AS node_kind, n.name AS node_name,
+  n.qualified_name, n.file_path, n.line_start, n.line_end, n.signature, n.linkage_key, n.http_method, n.http_path,
+  n.provenance AS node_provenance`;
+
 export class AppDatabase {
   private readonly db: DatabaseSync;
   private readonly file: string;
@@ -417,6 +550,102 @@ export class AppDatabase {
         cache_key TEXT NOT NULL,
         text TEXT NOT NULL,
         generated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS systems (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS system_repos (
+        id TEXT PRIMARY KEY,
+        system_id TEXT NOT NULL REFERENCES systems(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        root TEXT NOT NULL UNIQUE,
+        build TEXT NOT NULL DEFAULT 'unknown',
+        group_id TEXT,
+        artifact_id TEXT,
+        spring_name TEXT,
+        head_sha TEXT,
+        dirty INTEGER NOT NULL DEFAULT 0,
+        indexed_at TEXT,
+        index_status TEXT NOT NULL DEFAULT 'missing',
+        last_error TEXT,
+        parser_version INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_repos_system ON system_repos(system_id);
+
+      CREATE TABLE IF NOT EXISTS system_files (
+        repo_id TEXT NOT NULL REFERENCES system_repos(id) ON DELETE CASCADE,
+        path TEXT NOT NULL,
+        hash TEXT NOT NULL,
+        bytes INTEGER NOT NULL,
+        indexed_at TEXT NOT NULL,
+        PRIMARY KEY (repo_id, path)
+      );
+
+      CREATE TABLE IF NOT EXISTS code_nodes (
+        id TEXT PRIMARY KEY,
+        system_id TEXT NOT NULL REFERENCES systems(id) ON DELETE CASCADE,
+        repo_id TEXT NOT NULL REFERENCES system_repos(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL,
+        qualified_name TEXT NOT NULL,
+        file_path TEXT,
+        line_start INTEGER,
+        line_end INTEGER,
+        signature TEXT,
+        linkage_key TEXT,
+        http_method TEXT,
+        http_path TEXT,
+        provenance TEXT NOT NULL,
+        parser_version INTEGER NOT NULL DEFAULT 1,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_nodes_system_name ON code_nodes(system_id, name);
+      CREATE INDEX IF NOT EXISTS idx_nodes_repo_file ON code_nodes(repo_id, file_path);
+      CREATE INDEX IF NOT EXISTS idx_nodes_qualified ON code_nodes(system_id, qualified_name);
+      CREATE INDEX IF NOT EXISTS idx_nodes_linkage ON code_nodes(linkage_key);
+
+      CREATE TABLE IF NOT EXISTS code_edges (
+        id TEXT PRIMARY KEY,
+        system_id TEXT NOT NULL REFERENCES systems(id) ON DELETE CASCADE,
+        from_node_id TEXT NOT NULL REFERENCES code_nodes(id) ON DELETE CASCADE,
+        to_node_id TEXT NOT NULL REFERENCES code_nodes(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        provenance TEXT NOT NULL,
+        confidence REAL NOT NULL DEFAULT 1,
+        detail TEXT,
+        updated_at TEXT NOT NULL,
+        UNIQUE(from_node_id, to_node_id, kind)
+      );
+      CREATE INDEX IF NOT EXISTS idx_edges_from ON code_edges(from_node_id, kind);
+      CREATE INDEX IF NOT EXISTS idx_edges_to ON code_edges(to_node_id, kind);
+      CREATE INDEX IF NOT EXISTS idx_edges_system ON code_edges(system_id);
+
+      CREATE TABLE IF NOT EXISTS index_runs (
+        id TEXT PRIMARY KEY,
+        repo_id TEXT NOT NULL REFERENCES system_repos(id) ON DELETE CASCADE,
+        started_at TEXT NOT NULL,
+        ended_at TEXT,
+        status TEXT NOT NULL,
+        files INTEGER NOT NULL DEFAULT 0,
+        nodes INTEGER NOT NULL DEFAULT 0,
+        edges INTEGER NOT NULL DEFAULT 0,
+        parse_errors INTEGER NOT NULL DEFAULT 0,
+        duration_ms INTEGER,
+        error TEXT
+      );
+
+      CREATE TABLE IF NOT EXISTS system_feign_confirmations (
+        system_id TEXT NOT NULL REFERENCES systems(id) ON DELETE CASCADE,
+        client_name TEXT NOT NULL,
+        repo_id TEXT NOT NULL REFERENCES system_repos(id) ON DELETE CASCADE,
+        PRIMARY KEY (system_id, client_name)
       );
     `);
     this.db
@@ -1612,6 +1841,597 @@ export class AppDatabase {
     if (result.changes === 0) throw new Error("That inbox item is gone.");
   }
 
+  createSystem(name: string): SystemRecord {
+    const clean = name.trim().replace(/\s+/g, " ").slice(0, 80);
+    if (!clean) throw new Error("Name the system first.");
+    const now = new Date().toISOString();
+    const id = newSystemId();
+    this.db.prepare("INSERT INTO systems (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)").run(id, clean, now, now);
+    return { id, name: clean, createdAt: now, updatedAt: now };
+  }
+
+  listSystems(): SystemRecord[] {
+    const rows = this.db.prepare("SELECT id, name, created_at, updated_at FROM systems ORDER BY name").all() as {
+      id: string;
+      name: string;
+      created_at: string;
+      updated_at: string;
+    }[];
+    return rows.map((row) => ({ id: row.id, name: row.name, createdAt: row.created_at, updatedAt: row.updated_at }));
+  }
+
+  getSystem(id: string): SystemRecord | null {
+    const row = this.db.prepare("SELECT id, name, created_at, updated_at FROM systems WHERE id = ?").get(id) as
+      | { id: string; name: string; created_at: string; updated_at: string }
+      | undefined;
+    return row ? { id: row.id, name: row.name, createdAt: row.created_at, updatedAt: row.updated_at } : null;
+  }
+
+  insertSystemRepo(input: { id: string; systemId: string; name: string; root: string }): RepoRecord {
+    if (!this.getSystem(input.systemId)) throw new Error("That system is gone.");
+    const now = new Date().toISOString();
+    this.transaction(() => {
+      this.db
+        .prepare(
+          `INSERT INTO system_repos (
+             id, system_id, name, root, build, index_status, parser_version, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, 'unknown', 'missing', 1, ?, ?)`,
+        )
+        .run(input.id, input.systemId, input.name.slice(0, 120), input.root, now, now);
+      this.db.prepare("UPDATE systems SET updated_at = ? WHERE id = ?").run(now, input.systemId);
+    });
+    const repo = this.repoById(input.id);
+    if (!repo) throw new Error("That repository could not be saved.");
+    return repo;
+  }
+
+  deleteSystemRepo(id: string): void {
+    const repo = this.repoById(id);
+    if (!repo) return;
+    const now = new Date().toISOString();
+    this.transaction(() => {
+      this.db.prepare("DELETE FROM system_repos WHERE id = ?").run(id);
+      this.db.prepare("UPDATE systems SET updated_at = ? WHERE id = ?").run(now, repo.systemId);
+    });
+  }
+
+  repoById(id: string): RepoRecord | null {
+    const row = this.db.prepare("SELECT * FROM system_repos WHERE id = ?").get(id) as RepoRow | undefined;
+    return row ? mapRepo(row) : null;
+  }
+
+  listSystemRepos(systemId?: string): RepoRecord[] {
+    const rows = (
+      systemId
+        ? this.db.prepare("SELECT * FROM system_repos WHERE system_id = ? ORDER BY name").all(systemId)
+        : this.db.prepare("SELECT * FROM system_repos ORDER BY name").all()
+    ) as RepoRow[];
+    return rows.map(mapRepo);
+  }
+
+  systemRepoStats(systemId: string): RepoStats[] {
+    const rows = this.db
+      .prepare(
+        `SELECT r.*,
+           (SELECT COUNT(*) FROM code_nodes n WHERE n.repo_id = r.id) AS nodes,
+           (SELECT COUNT(*) FROM code_edges e JOIN code_nodes n ON n.id = e.from_node_id WHERE n.repo_id = r.id) AS edges,
+           (SELECT parse_errors FROM index_runs WHERE repo_id = r.id ORDER BY started_at DESC LIMIT 1) AS parse_errors
+         FROM system_repos r
+         WHERE r.system_id = ?
+         ORDER BY r.name`,
+      )
+      .all(systemId) as RepoRow[];
+    return rows.map((row) => ({
+      ...mapRepo(row),
+      nodes: row.nodes ?? 0,
+      edges: row.edges ?? 0,
+      parseErrors: row.parse_errors ?? 0,
+    }));
+  }
+
+  listIndexRuns(repoId: string): IndexRunRecord[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, repo_id, started_at, ended_at, status, files, nodes, edges, parse_errors, duration_ms, error
+         FROM index_runs WHERE repo_id = ? ORDER BY started_at`,
+      )
+      .all(repoId) as {
+      id: string;
+      repo_id: string;
+      started_at: string;
+      ended_at: string | null;
+      status: string;
+      files: number;
+      nodes: number;
+      edges: number;
+      parse_errors: number;
+      duration_ms: number | null;
+      error: string | null;
+    }[];
+    return rows.map((row) => ({
+      id: row.id,
+      repoId: row.repo_id,
+      startedAt: row.started_at,
+      endedAt: row.ended_at,
+      status: row.status,
+      files: row.files,
+      nodes: row.nodes,
+      edges: row.edges,
+      parseErrors: row.parse_errors,
+      durationMs: row.duration_ms,
+      error: row.error,
+    }));
+  }
+
+  fileHashes(repoId: string): Map<string, string> {
+    const rows = this.db.prepare("SELECT path, hash FROM system_files WHERE repo_id = ?").all(repoId) as {
+      path: string;
+      hash: string;
+    }[];
+    return new Map(rows.map((row) => [row.path, row.hash]));
+  }
+
+  setRepoStatus(id: string, status: string, lastError: string | null): void {
+    this.db
+      .prepare("UPDATE system_repos SET index_status = ?, last_error = ?, updated_at = ? WHERE id = ?")
+      .run(status, lastError, new Date().toISOString(), id);
+  }
+
+  startIndexRun(input: { id: string; repoId: string; startedAt: string }): void {
+    this.db
+      .prepare(
+        `INSERT INTO index_runs (id, repo_id, started_at, status, files, nodes, edges, parse_errors)
+         VALUES (?, ?, ?, 'running', 0, 0, 0, 0)`,
+      )
+      .run(input.id, input.repoId, input.startedAt);
+  }
+
+  finishIndexRun(input: {
+    id: string;
+    status: string;
+    files: number;
+    nodes: number;
+    edges: number;
+    parseErrors: number;
+    startedAt: string;
+    error: string | null;
+  }): void {
+    const ended = new Date().toISOString();
+    const duration = Math.max(0, Date.parse(ended) - Date.parse(input.startedAt));
+    this.db
+      .prepare(
+        `UPDATE index_runs
+         SET ended_at = ?, status = ?, files = ?, nodes = ?, edges = ?, parse_errors = ?, duration_ms = ?, error = ?
+         WHERE id = ?`,
+      )
+      .run(
+        ended,
+        input.status,
+        input.files,
+        input.nodes,
+        input.edges,
+        input.parseErrors,
+        Number.isFinite(duration) ? duration : 0,
+        input.error,
+        input.id,
+      );
+  }
+
+  /** A run left `running` after a restart is cancelled. An unfinished first index stays in error. */
+  cancelRunningIndexRuns(): void {
+    const now = new Date().toISOString();
+    this.transaction(() => {
+      this.db
+        .prepare(
+          `UPDATE index_runs
+           SET status = 'cancelled', ended_at = ?, error = 'interrupted', duration_ms = 0
+           WHERE status = 'running'`,
+        )
+        .run(now);
+      this.db
+        .prepare(
+          `UPDATE system_repos
+           SET index_status = CASE WHEN indexed_at IS NULL THEN 'error' ELSE 'ready' END,
+               last_error = CASE WHEN indexed_at IS NULL THEN 'interrupted' ELSE last_error END,
+               updated_at = ?
+           WHERE index_status = 'indexing'`,
+        )
+        .run(now);
+    });
+  }
+
+  /**
+   * Replace one repository's outgoing edges and upsert its nodes.
+   * Nodes are updated in place so an unchanged id keeps inbound edges from other repositories.
+   * Returns the other repositories that pointed at a symbol this write removed.
+   */
+  commitGraph(input: {
+    systemId: string;
+    repoId: string;
+    files: { path: string; hash: string; bytes: number }[];
+    nodes: GraphNodeWrite[];
+    edges: GraphEdgeWrite[];
+    repo: {
+      headSha: string | null;
+      dirty: boolean;
+      build: string;
+      groupId: string | null;
+      artifactId: string | null;
+      springName: string | null;
+      parserVersion: number;
+    };
+    run: {
+      id: string;
+      files: number;
+      nodes: number;
+      edges: number;
+      parseErrors: number;
+      startedAt: string;
+      error: string | null;
+    };
+  }): string[] {
+    const now = new Date().toISOString();
+    const follow = new Set<string>();
+    this.transaction(() => {
+      this.db.exec("DROP TABLE IF EXISTS system_keep");
+      this.db.exec("CREATE TEMP TABLE system_keep (id TEXT PRIMARY KEY)");
+      const keep = this.db.prepare("INSERT OR IGNORE INTO system_keep (id) VALUES (?)");
+      for (const node of input.nodes) keep.run(node.id);
+      const callers = this.db
+        .prepare(
+          `SELECT DISTINCT src.repo_id AS repo_id
+           FROM code_edges e
+           JOIN code_nodes src ON src.id = e.from_node_id
+           JOIN code_nodes dst ON dst.id = e.to_node_id
+           WHERE dst.repo_id = ? AND src.repo_id != ? AND dst.id NOT IN (SELECT id FROM system_keep)`,
+        )
+        .all(input.repoId, input.repoId) as { repo_id: string }[];
+      for (const row of callers) follow.add(row.repo_id);
+      this.db
+        .prepare("DELETE FROM code_edges WHERE from_node_id IN (SELECT id FROM code_nodes WHERE repo_id = ?)")
+        .run(input.repoId);
+      const upsertNode = this.db.prepare(
+        `INSERT INTO code_nodes (
+           id, system_id, repo_id, kind, name, qualified_name, file_path, line_start, line_end,
+           signature, linkage_key, http_method, http_path, provenance, parser_version, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           kind = excluded.kind,
+           name = excluded.name,
+           qualified_name = excluded.qualified_name,
+           file_path = excluded.file_path,
+           line_start = excluded.line_start,
+           line_end = excluded.line_end,
+           signature = excluded.signature,
+           linkage_key = excluded.linkage_key,
+           http_method = excluded.http_method,
+           http_path = excluded.http_path,
+           provenance = excluded.provenance,
+           parser_version = excluded.parser_version,
+           updated_at = excluded.updated_at`,
+      );
+      for (const node of input.nodes) {
+        upsertNode.run(
+          node.id,
+          input.systemId,
+          input.repoId,
+          node.kind,
+          node.name,
+          node.qualifiedName,
+          node.filePath,
+          node.lineStart,
+          node.lineEnd,
+          node.signature,
+          node.linkageKey,
+          node.httpMethod,
+          node.httpPath,
+          node.provenance,
+          input.repo.parserVersion,
+          now,
+        );
+      }
+      const upsertEdge = this.db.prepare(
+        `INSERT INTO code_edges (
+           id, system_id, from_node_id, to_node_id, kind, provenance, confidence, detail, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(from_node_id, to_node_id, kind) DO UPDATE SET
+           provenance = excluded.provenance,
+           confidence = excluded.confidence,
+           detail = excluded.detail,
+           updated_at = excluded.updated_at`,
+      );
+      for (const edge of input.edges) {
+        upsertEdge.run(
+          edge.id,
+          input.systemId,
+          edge.fromId,
+          edge.toId,
+          edge.kind,
+          edge.provenance,
+          edge.confidence,
+          edge.detail,
+          now,
+        );
+      }
+      this.db
+        .prepare("DELETE FROM code_nodes WHERE repo_id = ? AND id NOT IN (SELECT id FROM system_keep)")
+        .run(input.repoId);
+      this.db.prepare("DELETE FROM system_files WHERE repo_id = ?").run(input.repoId);
+      const insertFile = this.db.prepare(
+        "INSERT INTO system_files (repo_id, path, hash, bytes, indexed_at) VALUES (?, ?, ?, ?, ?)",
+      );
+      for (const file of input.files) insertFile.run(input.repoId, file.path, file.hash, file.bytes, now);
+      this.db
+        .prepare(
+          `UPDATE system_repos
+           SET build = ?, group_id = ?, artifact_id = ?, spring_name = ?, head_sha = ?, dirty = ?,
+               indexed_at = ?, index_status = 'ready', last_error = NULL, parser_version = ?, updated_at = ?
+           WHERE id = ?`,
+        )
+        .run(
+          input.repo.build,
+          input.repo.groupId,
+          input.repo.artifactId,
+          input.repo.springName,
+          input.repo.headSha,
+          input.repo.dirty ? 1 : 0,
+          now,
+          input.repo.parserVersion,
+          now,
+          input.repoId,
+        );
+      this.db.prepare("UPDATE systems SET updated_at = ? WHERE id = ?").run(now, input.systemId);
+      const ended = now;
+      const duration = Math.max(0, Date.parse(ended) - Date.parse(input.run.startedAt));
+      this.db
+        .prepare(
+          `UPDATE index_runs
+           SET ended_at = ?, status = 'ok', files = ?, nodes = ?, edges = ?, parse_errors = ?, duration_ms = ?, error = NULL
+           WHERE id = ?`,
+        )
+        .run(
+          ended,
+          input.run.files,
+          input.run.nodes,
+          input.run.edges,
+          input.run.parseErrors,
+          Number.isFinite(duration) ? duration : 0,
+          input.run.id,
+        );
+      this.db.exec("DROP TABLE system_keep");
+    });
+    return [...follow];
+  }
+
+  listFeignConfirmations(systemId: string): { clientName: string; repoId: string }[] {
+    const rows = this.db
+      .prepare("SELECT client_name, repo_id FROM system_feign_confirmations WHERE system_id = ?")
+      .all(systemId) as { client_name: string; repo_id: string }[];
+    return rows.map((row) => ({ clientName: row.client_name, repoId: row.repo_id }));
+  }
+
+  confirmFeign(systemId: string, clientName: string, repoId: string): void {
+    const name = clientName.trim();
+    if (!name) throw new Error("Name the Feign client.");
+    const repo = this.repoById(repoId);
+    if (!repo || repo.systemId !== systemId) throw new Error("That repository is not in this system.");
+    this.db
+      .prepare(
+        `INSERT INTO system_feign_confirmations (system_id, client_name, repo_id)
+         VALUES (?, ?, ?)
+         ON CONFLICT(system_id, client_name) DO UPDATE SET repo_id = excluded.repo_id`,
+      )
+      .run(systemId, name, repoId);
+  }
+
+  nodesForSystem(systemId: string): StoredNode[] {
+    const rows = this.db
+      .prepare(
+        `SELECT ${NODE_SELECT}
+         FROM code_nodes n JOIN system_repos r ON r.id = n.repo_id
+         WHERE n.system_id = ?`,
+      )
+      .all(systemId) as NodeSqlRow[];
+    return rows.map(mapNode);
+  }
+
+  nodesByName(systemId: string, name: string, repoName: string | null, kind: string | null): StoredNode[] {
+    const rows = this.db
+      .prepare(
+        `SELECT ${NODE_SELECT}
+         FROM code_nodes n JOIN system_repos r ON r.id = n.repo_id
+         WHERE n.system_id = ? AND n.name = ?
+           AND (? IS NULL OR r.name = ?)
+           AND (? IS NULL OR n.kind = ?)
+         LIMIT 500`,
+      )
+      .all(systemId, name, repoName, repoName, kind, kind) as NodeSqlRow[];
+    return rows.map(mapNode);
+  }
+
+  nodesByQualified(systemId: string, qualified: string, repoName: string | null, kind: string | null): StoredNode[] {
+    const rows = this.db
+      .prepare(
+        `SELECT ${NODE_SELECT}
+         FROM code_nodes n JOIN system_repos r ON r.id = n.repo_id
+         WHERE n.system_id = ? AND (n.qualified_name = ? OR n.linkage_key = ?)
+           AND (? IS NULL OR r.name = ?)
+           AND (? IS NULL OR n.kind = ?)
+         LIMIT 50`,
+      )
+      .all(systemId, qualified, qualified, repoName, repoName, kind, kind) as NodeSqlRow[];
+    return rows.map(mapNode);
+  }
+
+  nodeById(systemId: string, id: string): StoredNode | null {
+    const row = this.db
+      .prepare(
+        `SELECT ${NODE_SELECT}
+         FROM code_nodes n JOIN system_repos r ON r.id = n.repo_id
+         WHERE n.system_id = ? AND n.id = ?`,
+      )
+      .get(systemId, id) as NodeSqlRow | undefined;
+    return row ? mapNode(row) : null;
+  }
+
+  nodesInFile(systemId: string, repoId: string, filePath: string): StoredNode[] {
+    const rows = this.db
+      .prepare(
+        `SELECT ${NODE_SELECT}
+         FROM code_nodes n JOIN system_repos r ON r.id = n.repo_id
+         WHERE n.system_id = ? AND n.repo_id = ? AND n.file_path = ?`,
+      )
+      .all(systemId, repoId, filePath) as NodeSqlRow[];
+    return rows.map(mapNode);
+  }
+
+  linksFrom(systemId: string, nodeId: string, kind: string | null): StoredLink[] {
+    return this.links(systemId, nodeId, kind, "from");
+  }
+
+  linksTo(systemId: string, nodeId: string, kind: string | null): StoredLink[] {
+    return this.links(systemId, nodeId, kind, "to");
+  }
+
+  edgesByKind(systemId: string, kind: string): StoredEdge[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, system_id, from_node_id, to_node_id, kind, provenance, confidence, detail
+         FROM code_edges WHERE system_id = ? AND kind = ?`,
+      )
+      .all(systemId, kind) as EdgeSqlRow[];
+    return rows.map(mapEdge);
+  }
+
+  /**
+   * Replace every `http_calls` edge in the system, retarget resolved calls, and drop external
+   * nodes that no longer have an edge. One transaction so a query never sees a half-healed graph.
+   */
+  healWrite(input: {
+    systemId: string;
+    nodes: GraphNodeWrite[];
+    edges: GraphEdgeWrite[];
+    retargets: { id: string; fromId: string; toId: string; kind: string; provenance: string; confidence: number }[];
+  }): void {
+    const now = new Date().toISOString();
+    this.transaction(() => {
+      const upsertNode = this.db.prepare(
+        `INSERT INTO code_nodes (
+           id, system_id, repo_id, kind, name, qualified_name, file_path, line_start, line_end,
+           signature, linkage_key, http_method, http_path, provenance, parser_version, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           name = excluded.name,
+           qualified_name = excluded.qualified_name,
+           signature = excluded.signature,
+           linkage_key = excluded.linkage_key,
+           http_method = excluded.http_method,
+           http_path = excluded.http_path,
+           provenance = excluded.provenance,
+           updated_at = excluded.updated_at`,
+      );
+      for (const node of input.nodes) {
+        upsertNode.run(
+          node.id,
+          input.systemId,
+          node.repoId,
+          node.kind,
+          node.name,
+          node.qualifiedName,
+          node.filePath,
+          node.lineStart,
+          node.lineEnd,
+          node.signature,
+          node.linkageKey,
+          node.httpMethod,
+          node.httpPath,
+          node.provenance,
+          now,
+        );
+      }
+      this.db.prepare("DELETE FROM code_edges WHERE system_id = ? AND kind = 'http_calls'").run(input.systemId);
+      const insertEdge = this.db.prepare(
+        `INSERT INTO code_edges (
+           id, system_id, from_node_id, to_node_id, kind, provenance, confidence, detail, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(from_node_id, to_node_id, kind) DO UPDATE SET
+           provenance = excluded.provenance,
+           confidence = excluded.confidence,
+           detail = excluded.detail,
+           updated_at = excluded.updated_at`,
+      );
+      for (const edge of input.edges) {
+        insertEdge.run(
+          edge.id,
+          input.systemId,
+          edge.fromId,
+          edge.toId,
+          edge.kind,
+          edge.provenance,
+          edge.confidence,
+          edge.detail,
+          now,
+        );
+      }
+      const existing = this.db.prepare(
+        "SELECT id FROM code_edges WHERE from_node_id = ? AND to_node_id = ? AND kind = ?",
+      );
+      const update = this.db.prepare(
+        "UPDATE code_edges SET to_node_id = ?, provenance = ?, confidence = ?, updated_at = ? WHERE id = ?",
+      );
+      const remove = this.db.prepare("DELETE FROM code_edges WHERE id = ?");
+      for (const edge of input.retargets) {
+        const clash = existing.get(edge.fromId, edge.toId, edge.kind) as { id: string } | undefined;
+        if (clash && clash.id !== edge.id) {
+          remove.run(edge.id);
+          continue;
+        }
+        update.run(edge.toId, edge.provenance, edge.confidence, now, edge.id);
+      }
+      this.db
+        .prepare(
+          `DELETE FROM code_nodes
+           WHERE system_id = ? AND kind = 'external'
+             AND id NOT IN (SELECT from_node_id FROM code_edges)
+             AND id NOT IN (SELECT to_node_id FROM code_edges)`,
+        )
+        .run(input.systemId);
+    });
+  }
+
+  private links(systemId: string, nodeId: string, kind: string | null, direction: "from" | "to"): StoredLink[] {
+    const joinColumn = direction === "from" ? "e.to_node_id" : "e.from_node_id";
+    const matchColumn = direction === "from" ? "e.from_node_id" : "e.to_node_id";
+    const rows = this.db
+      .prepare(
+        `SELECT e.id AS edge_id, e.system_id AS edge_system_id, e.from_node_id, e.to_node_id,
+                e.kind AS edge_kind, e.provenance AS edge_provenance, e.confidence, e.detail,
+                ${NODE_SELECT}
+         FROM code_edges e
+         JOIN code_nodes n ON n.id = ${joinColumn}
+         JOIN system_repos r ON r.id = n.repo_id
+         WHERE e.system_id = ? AND ${matchColumn} = ? AND (? IS NULL OR e.kind = ?)
+         LIMIT 80`,
+      )
+      .all(systemId, nodeId, kind, kind) as (EdgeSqlRow & NodeSqlRow)[];
+    return rows.map((row) => ({ edge: mapEdge(row), node: mapNode(row) }));
+  }
+
+  private transaction(work: () => void): void {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      work();
+      this.db.exec("COMMIT");
+    } catch (error) {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch {
+        // The rollback itself can fail when the connection is already closed.
+      }
+      throw error;
+    }
+  }
+
   getSetting(key: string): string | null {
     const row = this.db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
     return row?.value ?? null;
@@ -1638,6 +2458,93 @@ export class AppDatabase {
     if (!run) throw new Error("Routine run not found");
     return run;
   }
+}
+
+type NodeSqlRow = {
+  node_id: string;
+  system_id: string;
+  repo_id: string;
+  repo_name: string;
+  node_kind: string;
+  node_name: string;
+  qualified_name: string;
+  file_path: string | null;
+  line_start: number | null;
+  line_end: number | null;
+  signature: string | null;
+  linkage_key: string | null;
+  http_method: string | null;
+  http_path: string | null;
+  node_provenance: string;
+};
+
+type EdgeSqlRow = {
+  edge_id?: string;
+  id?: string;
+  system_id?: string;
+  edge_system_id?: string;
+  from_node_id: string;
+  to_node_id: string;
+  edge_kind?: string;
+  kind?: string;
+  edge_provenance?: string;
+  provenance?: string;
+  confidence: number;
+  detail: string | null;
+};
+
+function mapRepo(row: RepoRow): RepoRecord {
+  return {
+    id: row.id,
+    systemId: row.system_id,
+    name: row.name,
+    root: row.root,
+    build: row.build,
+    groupId: row.group_id,
+    artifactId: row.artifact_id,
+    springName: row.spring_name,
+    headSha: row.head_sha,
+    dirty: row.dirty === 1,
+    indexedAt: row.indexed_at,
+    indexStatus: row.index_status,
+    lastError: row.last_error,
+    parserVersion: row.parser_version,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapNode(row: NodeSqlRow): StoredNode {
+  return {
+    id: row.node_id,
+    systemId: row.system_id,
+    repoId: row.repo_id,
+    repoName: row.repo_name,
+    kind: row.node_kind,
+    name: row.node_name,
+    qualifiedName: row.qualified_name,
+    filePath: row.file_path,
+    lineStart: row.line_start,
+    lineEnd: row.line_end,
+    signature: row.signature ?? "",
+    linkageKey: row.linkage_key,
+    httpMethod: row.http_method,
+    httpPath: row.http_path,
+    provenance: row.node_provenance,
+  };
+}
+
+function mapEdge(row: EdgeSqlRow): StoredEdge {
+  return {
+    id: row.edge_id ?? row.id ?? "",
+    systemId: row.edge_system_id ?? row.system_id ?? "",
+    fromId: row.from_node_id,
+    toId: row.to_node_id,
+    kind: row.edge_kind ?? row.kind ?? "",
+    provenance: row.edge_provenance ?? row.provenance ?? "",
+    confidence: row.confidence,
+    detail: row.detail,
+  };
 }
 
 function mapAgent(row: AgentRow): Agent {

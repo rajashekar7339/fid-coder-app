@@ -42,6 +42,7 @@ src/
     routines/       scheduler.ts, cron.ts, notify.ts, service.ts, tray.ts, presence.ts, inbox.ts
     workspace/      checkpoints.ts, explore-session.ts, review-session.ts, workspace-brief.ts, workspace-rules.ts,
                     architecture-map.ts, file-peek.ts, file-tree.ts
+    system/         service.ts, indexer.ts, query.ts, java.ts, manifests.ts, resolve.ts, freshness.ts, roots.ts, ids.ts
   preload/
     index.ts
   renderer/
@@ -57,10 +58,11 @@ src/
       desk/         AgentDesk, ContextDialog, ChangesPanel, DiffView, WorkspaceNavigator, WorkspaceCodePane
       routines/     RoutinesDialog, InboxDialog
       skills/       SkillsDialog
+      system/       SystemMapDialog
       help/         HelpDialog, GuideContent
       ui/           Modal, Switch, ConfirmDialog, BrandMark, UsageBar, ModelSelect
     lib/            fid, format, guide, layout, markdown, highlight, countdown
-  shared/           types, channels, api, skills, enhance-prompt, commands, starters, citations, and other pure helpers
+  shared/           types, channels, api, skills, system-graph, system-graph-types, enhance-prompt, commands, starters, citations, and other pure helpers
   tools/
     registry.ts     args.ts, process.ts, types.ts, workspace.ts
     browser/browser.ts
@@ -74,13 +76,15 @@ src/
     explore/        explore.ts, explore-code.ts
     review/         review.ts
     skills/         skills.ts, save.ts
+    system/         system.ts
 tests/
   unit/              source-level .test.ts files
   integration/       .test.cjs and .test.mjs files against dist
   e2e-live/          Electron/Playwright .e2e.mjs harnesses and manual diagnostics
 scripts/
   generate-guide-screenshots.mjs
-skills/             review-change/SKILL.md, architecture-review/SKILL.md, write-lean/SKILL.md
+skills/             one folder per skill: review-change, architecture-review, write-lean, html-report,
+                    datadog-query, datadog-triage, perf-harness-java
 docs/
   guide/            in-app help
   features.md
@@ -112,6 +116,7 @@ docs/
 | Enhancing a draft | `src/shared/enhance-prompt.ts`, `src/main/chat/enhance.ts`, and `Runner.enhanceDraft` |
 | Tools and Ask/Agent mode | `toolProfile` + `readOnly` on the agent, `askTools` in `src/tools/registry.ts`, `askMode` in `src/main/chat/runner.ts`, and the Tools/Mode fields in `AgentDialog.tsx` |
 | The project map | `src/main/workspace/architecture-map.ts`, `workspace_maps` in SQLite, and `ProjectMapDialog.tsx` |
+| The system graph | `src/shared/system-graph.ts`, `src/shared/system-graph-types.ts`, `src/main/system/` (including `ids.ts`), `src/tools/system/system.ts`, the `system:*` channels, and `SystemMapDialog.tsx`. |
 | Workspace changes | `src/main/workspace/checkpoints.ts`, `changes:list`, `ChangesPanel.tsx`, and `EditedFilesCard.tsx` |
 | Workspace explorer | `src/main/workspace/file-tree.ts`, `workspace:list`, `src/shared/file-tree.ts`, and `WorkspaceNavigator.tsx` |
 | Composer attachments | `src/shared/attachments.ts`, `src/main/workspace/attachments.ts`, `dialog:pick-files`, and the composer chips in `ChatView.tsx` |
@@ -149,6 +154,8 @@ The agent can manage this agent's routines with `routine_list` and `routine_dele
 
 Mode is the access control and Tools is the Agent-mode domain. **Ask mode ignores `toolProfile`** and registers `askTools()`, the full read-only set: file reads, search, git/PR reads, browser navigate/snapshot, Jira reads, Confluence reads, `table_read`, history, the read-only explorer, `ask_user`, `browser_needs_you`, and `save_skill`. It never gets workspace writes, shell, click, or type tools. `save_skill` is the exception: Ask mode can propose one skill, and the Save card is the only write. It writes one `SKILL.md` in the app skills folder. `ask_user` is also on every Agent-mode profile. It asks one question with two to four choices. The card adds Other and Skip. A skip or a two-minute timeout returns no answer and the turn continues. Stop, a closed window, and the end of the turn dismiss it. The `/routine` create turn and the read-only review subagent do not get it. The card is not stored in SQLite. Copilot ships its own `ask_user`; `openSession` marks Fid's tool with `overridesBuiltInTool: true` so the card handles the call instead of the built-in's unregistered user-input hook. **Agent mode** registers `toolsForAgent(toolProfile)`. The editor shows Tools only in Agent mode; a new agent starts in Ask mode with no tool profile to pick, and switching to Agent mode requires one. Do not preselect All tools. The composer switch saves the same `readOnly` value. Instructions describe the role, never a permission rule. Instruction presets only fill the Instructions box; the Code reviewer, Implementer, Architecture reviewer, and Release notes presets name the bundled skill ids so the agent loads the detailed skill with `use_skill`. The project map is built only after the user chooses **Build map** or **Refresh map**; opening a saved map or the dialog never calls a model. The map is cached by workspace in `workspace_maps` and marked stale when the git key changes. Do not generate it on agent creation or on a normal turn.
 
+A system is a set of local Java repositories. Indexing parses source into SQLite and never calls a model. Ask mode and the Developer and All tools profiles include `system_status`, `system_locate`, `system_related`, `system_path`, and `system_impact`. Browser, Datadog, the review subagent, and the `/routine` create turn leave those tools out. One prompt line is added only when the workspace belongs to a system and the agent can see the tools. The System map dialog is opened by the chat header, `/system`, and the Agent Desk; it shows repo health, partial symbol search with callers and calls, a cross-repo path, a source-only flow (leave To empty and click a call to continue), and the current diff's impact. It is read-only, and **Open file** uses the Workspace panel only when the hit is inside the agent's workspace repo; a hit in another repo stays a path.
+
 The local browser launches with `viewport: null` and `--start-maximized`; a fixed Playwright viewport leaves the page stuck at 1280×800 when the user maximizes the window. The agent hands the headed browser back with `browser_needs_you` when a page needs a sign-in or a captcha. The Needs you card focuses the window, and browser tools stay blocked until Done. The next click, type, or navigation waits for a fresh `browser_snapshot`. A ten-minute timeout continues the turn and still requires that snapshot. Stop closes the card. The card is not stored. Ask mode and the Browser and All tools profiles get the tool. Developer Agent mode, routine runs, the `/routine` create turn, and the review subagent do not. `save_skill` writes one `SKILL.md` into the app skills folder only after the user chooses Save. The card shows editable name, when-to-use, and steps fields; correct anything that's off before Save. Don't save, a two-minute timeout, and Stop write nothing. Secrets, fenced scripts, and a built-in skill name are refused before the card. Replacing an installed skill overwrites `SKILL.md` only. Ask mode and every Agent profile can call it. `/skill-save` sends the same proposal request and reviews the whole task, not only the last message; it never writes without the card. A routine run, the `/routine` create turn, and the review subagent cannot.
 
 `table_read` reads `.csv`, `.tsv`, `.xlsx`, and `.xlsm` from the agent workspace and returns a bounded Markdown preview with optional sheet, header row, offset, and limit. It refuses paths outside the workspace, files above 20 MB, `.xls`/`.ods`, and non-UTF-8 CSV. Output caps live in `src/shared/table.ts`; formulas are not recalculated and macros never run.
@@ -175,7 +182,7 @@ Import a tool by its file name, for example `./browser/browser`. TypeScript reso
 
 The sidebar can pin and archive an agent. Pin sorts that agent first. Archive hides it under Archived and keeps the conversation, routines, and browser profile. Ctrl+K focuses the name search, Enter opens the first match, and the search includes archived agents. Editing an agent keeps both flags. Neither flag changes tool access.
 
-`npm test` runs the unit and integration suites. The Electron harnesses have separate scripts: `npm run test:changes`, `npm run test:features`, `npm run test:modes`, `npm run test:skills`, `npm run test:skills-reuse`, `npm run test:map`, `npm run test:enhance`, `npm run test:questions`, `npm run test:questions-live`, `npm run test:queue`, `npm run test:queue-live`, `npm run test:message-actions`, `npm run test:message-actions-live`, `npm run test:tool-activity`, `npm run test:sidebar`, `npm run test:handoff`, `npm run test:handoff-live`, `npm run test:save-skill-live`, `npm run test:skill-command-live`, `npm run test:routines`, `npm run test:routines-live`, `npm run test:native-live`, and `npm run test:datadog-browser-live`. The live ones need Copilot and spend quota; `test:changes`, `test:questions`, `test:queue`, `test:message-actions`, `test:tool-activity`, `test:sidebar`, `test:handoff`, and `test:routines` are deterministic. `test:modes` runs two live turns: Agent mode edits a file, Ask mode must not. `test:native-live` runs two live turns: one reads a temp CSV with `table_read`, and one reads and appends to a local fake Confluence page; it never contacts a real wiki. `test:datadog-browser-live` runs one live turn with no keys: the Datadog Analyst opens a local fake Datadog page in the real headed browser, captures its JSON log response, reads a temp workspace, and reports the root cause; it never contacts Datadog. See `CONTRIBUTING.md` for the test levels.
+`npm test` runs the unit and integration suites. The Electron harnesses have separate scripts: `npm run test:changes`, `npm run test:features`, `npm run test:modes`, `npm run test:skills`, `npm run test:system-map`, `npm run test:system-graph-live`, `npm run test:skills-reuse`, `npm run test:map`, `npm run test:enhance`, `npm run test:questions`, `npm run test:questions-live`, `npm run test:queue`, `npm run test:queue-live`, `npm run test:message-actions`, `npm run test:message-actions-live`, `npm run test:tool-activity`, `npm run test:sidebar`, `npm run test:handoff`, `npm run test:handoff-live`, `npm run test:save-skill-live`, `npm run test:skill-command-live`, `npm run test:routines`, `npm run test:routines-live`, `npm run test:native-live`, and `npm run test:datadog-browser-live`. The live ones need Copilot and spend quota; `test:changes`, `test:questions`, `test:queue`, `test:message-actions`, `test:tool-activity`, `test:sidebar`, `test:handoff`, `test:routines`, and `test:system-map` are deterministic. `test:modes` runs two live turns: Agent mode edits a file, Ask mode must not. `test:native-live` runs two live turns: one reads a temp CSV with `table_read`, and one reads and appends to a local fake Confluence page; it never contacts a real wiki. `test:datadog-browser-live` runs one live turn with no keys: the Datadog Analyst opens a local fake Datadog page in the real headed browser, captures its JSON log response, reads a temp workspace, and reports the root cause; it never contacts Datadog. `test:system-graph-live` indexes a git-backed copy of the five-repo `reference_projects/trading-system` fixture, runs two live read-only turns on `orders-api` (locate plus callers, then two cross-repo `system_path` calls), and checks the System map dialog's five-repo list, Search, Path, and Impact views. Use `FID_WATCH_MS=1500` to watch it. See `CONTRIBUTING.md` for the test levels.
 
 A feature is a tool file, a main handler, and a screen, in those three places. Keep Electron and React out of one shared feature folder.
 

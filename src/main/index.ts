@@ -5,6 +5,7 @@ import { app, BrowserWindow, nativeTheme } from "electron";
 import { BrowserManager } from "./browser/browser-manager";
 import { CheckpointStore } from "./workspace/checkpoints";
 import { AppDatabase } from "./db";
+import { SystemService } from "./system/service";
 import { registerIpc } from "./ipc";
 import { checkpointsDir, databasePath } from "./paths";
 import { Runner } from "./chat/runner";
@@ -40,6 +41,7 @@ if (!gotLock) {
   let db: AppDatabase | null = null;
   let scheduler: Scheduler | null = null;
   let runner: Runner | null = null;
+  let system: SystemService | null = null;
   const browser = new BrowserManager();
   let shuttingDown = false;
   let inboxCount = 0;
@@ -82,6 +84,16 @@ if (!gotLock) {
     scheduler = new Scheduler(db, activeRunner);
     const routines = new RoutineService(db, scheduler);
     activeRunner.setRoutinePort(routines);
+    const activeSystem = new SystemService(db, {
+      onProgress: (progress) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(channels.systemProgress, progress);
+        }
+      },
+    });
+    system = activeSystem;
+    activeRunner.setSystem(activeSystem);
+    activeSystem.start();
     activeRunner.setInboxHook(() => publishInbox());
     scheduler.setHooks({ onInbox: () => publishInbox(), onOpenAgent: openAgent });
     activeRunner.setSink((event) => {
@@ -98,6 +110,7 @@ if (!gotLock) {
       checkpoints,
       getWindow: () => mainWindow,
       noteInbox: () => publishInbox(),
+      system: activeSystem,
     });
     ensureWindowsToastShortcut();
     logInfo(`Fid Coder started. appData=${userData}`);
@@ -133,6 +146,7 @@ if (!gotLock) {
     });
     publishInbox();
     mainWindow = createWindow();
+    mainWindow.on("focus", () => system?.noteFocus());
   });
 
   app.on("window-all-closed", () => {
@@ -153,6 +167,7 @@ if (!gotLock) {
     runner?.dismissAllHandoffs();
     runner?.dismissAllSkillSaves();
     scheduler?.stop();
+    system?.stop();
     tray?.destroy();
     tray = null;
     await browser.closeAll();

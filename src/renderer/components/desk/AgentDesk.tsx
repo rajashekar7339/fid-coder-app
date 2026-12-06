@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Check,
+  ChevronRight,
   Clock3,
   ExternalLink,
   Eye,
@@ -8,6 +9,7 @@ import {
   Folder,
   FolderOpen,
   Monitor,
+  Network,
   PanelRightClose,
   Pencil,
   Plus,
@@ -38,6 +40,7 @@ type Props = {
   changesLoading: boolean;
   changesError: string | null;
   onOpenChanges: (request?: ChangesOpenRequest) => void;
+  onOpenSystem: () => void;
   onClose: () => void;
   onEdit: () => void;
   onOpenRoutines: () => void;
@@ -51,6 +54,7 @@ export function AgentDesk({
   changesLoading,
   changesError,
   onOpenChanges,
+  onOpenSystem,
   onClose,
   onEdit,
   onOpenRoutines,
@@ -417,6 +421,11 @@ export function AgentDesk({
                 <Pencil size={11} />
               </button>
             </div>
+            <button type="button" className="desk-system-link" onClick={onOpenSystem}>
+              <Network size={12} aria-hidden="true" />
+              <span>System map</span>
+              <ChevronRight size={11} aria-hidden="true" />
+            </button>
           </section>
 
           <section className="desk-section">

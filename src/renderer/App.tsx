@@ -29,6 +29,7 @@ import { HelpDialog } from "./components/help/HelpDialog";
 import { InboxDialog } from "./components/routines/InboxDialog";
 import { RoutinesDialog } from "./components/routines/RoutinesDialog";
 import { SkillsDialog } from "./components/skills/SkillsDialog";
+import { SystemMapDialog } from "./components/system/SystemMapDialog";
 import { SettingsDialog, type SettingsSection, type SignInNote } from "./components/settings/SettingsDialog";
 import { Sidebar, type CopilotPresence } from "./components/sidebar/Sidebar";
 import { inboxBadgeCount, type InboxItem, type InboxView } from "../shared/inbox";
@@ -53,6 +54,7 @@ type Dialog =
   | { kind: "routines" }
   | { kind: "inbox" }
   | { kind: "skills" }
+  | { kind: "system" }
   | { kind: "settings"; section: SettingsSection };
 
 const SIGN_IN_POLL_MS = 2000;
@@ -734,6 +736,10 @@ export function App() {
     setDialog({ kind: "help" });
   }
 
+  function openSystem() {
+    setDialog({ kind: "system" });
+  }
+
   function openSkills() {
     setDialog({ kind: "skills" });
   }
@@ -940,6 +946,7 @@ export function App() {
               onRetryModels={() => void refreshModels()}
               onToggleDesk={toggleDesk}
               onOpenSkills={openSkills}
+              onOpenSystem={openSystem}
               onOpenHelp={openHelp}
               skillSeed={skillSeed}
               onSkillSeedUsed={consumeSkillSeed}
@@ -963,6 +970,7 @@ export function App() {
             changesLoading={changesLoading}
             changesError={changesError}
             onOpenChanges={openChanges}
+            onOpenSystem={openSystem}
             onClose={() => setDeskOpen(false)}
             onEdit={() => openEdit(selected)}
             onOpenRoutines={openRoutines}
@@ -1076,6 +1084,17 @@ export function App() {
       ) : null}
 
       {dialog?.kind === "help" ? <HelpDialog onClose={() => setDialog(null)} /> : null}
+
+      {dialog?.kind === "system" ? (
+        <SystemMapDialog
+          agent={selected}
+          onClose={() => setDialog(null)}
+          onOpenFile={(path, line, endLine) => {
+            setDialog(null);
+            openChanges({ path, line, endLine });
+          }}
+        />
+      ) : null}
 
       {dialog?.kind === "skills" ? (
         <SkillsDialog

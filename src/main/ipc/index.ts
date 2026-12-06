@@ -41,6 +41,7 @@ import type { AppDatabase } from "../db";
 import type { Runner } from "../chat/runner";
 import type { Scheduler } from "../routines/scheduler";
 import type { RoutineService } from "../routines/service";
+import type { SystemService } from "../system/service";
 import { clearSecret, getSecret, hasSecret, secretKeys, setSecret } from "../secrets";
 import { currentInbox } from "../routines/inbox";
 import { createFact, removeFact, updateFact } from "../facts";
@@ -66,10 +67,11 @@ type AppServices = {
   checkpoints: CheckpointStore;
   getWindow: () => BrowserWindow | null;
   noteInbox?: () => void;
+  system: SystemService;
 };
 
 export function registerIpc(services: AppServices): void {
-  const { db, runner, scheduler, routines, browser, checkpoints } = services;
+  const { db, runner, scheduler, routines, browser, checkpoints, system } = services;
   const noteInbox = () => services.noteInbox?.();
 
   ipcMain.handle(channels.agentsList, () => db.listAgents());
@@ -488,6 +490,75 @@ export function registerIpc(services: AppServices): void {
     if (result.canceled) return { attachments: [], errors: [] };
     return describeAttachmentFiles(result.filePaths);
   });
+
+  ipcMain.handle(channels.systemList, () => system.list());
+  ipcMain.handle(channels.systemCreate, (_event, name: string) => system.create(String(name ?? "")));
+  ipcMain.handle(channels.systemAddRepo, (_event, systemId: string, root: string) =>
+    system.addRepo(String(systemId ?? ""), String(root ?? "")),
+  );
+  ipcMain.handle(channels.systemRemoveRepo, (_event, repoId: string) => {
+    system.removeRepo(String(repoId ?? ""));
+  });
+  ipcMain.handle(channels.systemStatus, (_event, systemId: string) => system.view(String(systemId ?? "")));
+  ipcMain.handle(
+    channels.systemSearch,
+    (_event, systemId: string, input: { query?: string; limit?: number }) =>
+      system.search(String(systemId ?? ""), {
+        query: String(input?.query ?? ""),
+        limit: input?.limit,
+      }),
+  );
+  ipcMain.handle(channels.systemIndex, (_event, repoId: string) => {
+    system.index(String(repoId ?? ""));
+    return { started: true };
+  });
+  ipcMain.handle(
+    channels.systemLocate,
+    (_event, systemId: string, input: { symbol?: string; repo?: string; kind?: string; id?: string; limit?: number }) =>
+      system.locate(String(systemId ?? ""), {
+        symbol: String(input?.symbol ?? ""),
+        repo: input?.repo,
+        kind: input?.kind,
+        id: input?.id,
+        limit: input?.limit,
+      }),
+  );
+  ipcMain.handle(
+    channels.systemRelated,
+    (
+      _event,
+      systemId: string,
+      input: { id?: string; direction?: "in" | "out" | "both"; kind?: string; depth?: number; limit?: number },
+    ) =>
+      system.related(String(systemId ?? ""), {
+        id: String(input?.id ?? ""),
+        direction: input?.direction,
+        kind: input?.kind,
+        depth: input?.depth,
+        limit: input?.limit,
+      }),
+  );
+  ipcMain.handle(
+    channels.systemPath,
+    (_event, systemId: string, input: { from?: string; to?: string; maxHops?: number }) =>
+      system.path(String(systemId ?? ""), {
+        from: String(input?.from ?? ""),
+        to: String(input?.to ?? ""),
+        maxHops: input?.maxHops,
+      }),
+  );
+  ipcMain.handle(
+    channels.systemImpact,
+    (
+      _event,
+      systemId: string,
+      repoId: string,
+      input: { base?: string; head?: string; paths?: string[]; limit?: number },
+    ) => system.impact(String(systemId ?? ""), String(repoId ?? ""), input ?? {}),
+  );
+  ipcMain.handle(channels.systemConfirmFeign, (_event, systemId: string, clientName: string, repoId: string) =>
+    system.confirmFeign(String(systemId ?? ""), String(clientName ?? ""), String(repoId ?? "")),
+  );
 }
 
 async function pickSkillSource(parent: BrowserWindow | null): Promise<string | null> {

@@ -1,0 +1,10 @@
+<project>
+  <groupId>com.acme</groupId>
+  <artifactId>orders-api</artifactId>
+  <dependencies>
+    <dependency>
+      <groupId>com.acme</groupId>
+      <artifactId>shared-lib</artifactId>
+    </dependency>
+  </dependencies>
+</project>

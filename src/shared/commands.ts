@@ -63,6 +63,14 @@ export const COMMANDS: CommandInfo[] = [
     hideWithoutWorkspace: true,
   },
   {
+    id: "system",
+    label: "Open system map",
+    description: "Search callers, paths, and impact across the local Java repositories.",
+    usage: "/system",
+    category: "app",
+    ui: true,
+  },
+  {
     id: "help",
     label: "Help & guide",
     description: "Open the in-app guide.",

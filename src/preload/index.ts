@@ -24,6 +24,7 @@ import type {
   RoutinePatch,
 } from "../shared/types";
 import type { AppPresence } from "../shared/app-settings";
+import type { SystemProgress } from "../shared/system-graph-types";
 
 // Sandboxed preloads cannot require sibling files, so these names are inlined.
 // They match src/shared/channels.ts.
@@ -118,6 +119,19 @@ const channels = {
   skillsInstall: "skills:install",
   skillsSaveDecide: "skills:save-decide",
   skillsSavePending: "skills:save-pending",
+  systemList: "system:list",
+  systemCreate: "system:create",
+  systemAddRepo: "system:add-repo",
+  systemRemoveRepo: "system:remove-repo",
+  systemStatus: "system:status",
+  systemSearch: "system:search",
+  systemIndex: "system:index",
+  systemLocate: "system:locate",
+  systemRelated: "system:related",
+  systemPath: "system:path",
+  systemImpact: "system:impact",
+  systemConfirmFeign: "system:confirm-feign",
+  systemProgress: "system:progress",
 } as const;
 
 const listeners = new Map<number, (event: IpcRendererEvent, payload: ChatEvent) => void>();
@@ -325,6 +339,25 @@ const api: FidApi = {
     read: (workspaceDir: string | null, id: string, source) =>
       ipcRenderer.invoke(channels.skillsRead, workspaceDir, id, source),
     install: () => ipcRenderer.invoke(channels.skillsInstall),
+  },
+  system: {
+    list: () => ipcRenderer.invoke(channels.systemList),
+    create: (name: string) => ipcRenderer.invoke(channels.systemCreate, name),
+    addRepo: (systemId: string, root: string) => ipcRenderer.invoke(channels.systemAddRepo, systemId, root),
+    removeRepo: (repoId: string) => ipcRenderer.invoke(channels.systemRemoveRepo, repoId),
+    status: (systemId: string) => ipcRenderer.invoke(channels.systemStatus, systemId),
+    search: (systemId: string, input: { query: string; limit?: number }) =>
+      ipcRenderer.invoke(channels.systemSearch, systemId, input),
+    index: (repoId: string) => ipcRenderer.invoke(channels.systemIndex, repoId),
+    locate: (systemId, input) => ipcRenderer.invoke(channels.systemLocate, systemId, input),
+    related: (systemId, input) => ipcRenderer.invoke(channels.systemRelated, systemId, input),
+    path: (systemId, input) => ipcRenderer.invoke(channels.systemPath, systemId, input),
+    impact: (systemId, repoId, input) => ipcRenderer.invoke(channels.systemImpact, systemId, repoId, input),
+    confirmFeign: (systemId, clientName, repoId) =>
+      ipcRenderer.invoke(channels.systemConfirmFeign, systemId, clientName, repoId),
+    onProgress: (callback: (progress: SystemProgress) => void) =>
+      listen(channels.systemProgress, (progress) => callback(progress as SystemProgress)),
+    offProgress: (id: number) => unlisten(channels.systemProgress, id),
   },
 };
 

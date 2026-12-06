@@ -1,0 +1,4 @@
+<project>
+  <groupId>com.acme</groupId>
+  <artifactId>payments-api</artifactId>
+</project>

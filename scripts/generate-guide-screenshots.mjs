@@ -11,6 +11,8 @@
 // real running turn, so this seeded-data script cannot produce it.
 // message-actions.png is captured by `npm run test:message-actions`; it needs
 // chat turns and the inline editor, so this seeded-data script cannot produce it.
+// system-map.png is captured by `npm run test:system-map`; it seeds a two-repo
+// graph and saves its Repositories view.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

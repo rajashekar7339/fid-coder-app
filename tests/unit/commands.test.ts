@@ -51,6 +51,7 @@ test("filters commands by id, label, and description", () => {
     "routine",
     "compact",
     "files",
+    "system",
     "help",
   ]);
 });
